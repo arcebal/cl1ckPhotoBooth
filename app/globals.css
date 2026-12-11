@@ -1,0 +1,49 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap");
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces", Georgia, serif;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    min-width: 320px;
+    font-family: var(--font-sans);
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.holiday-scene {
+  background:
+    radial-gradient(circle at 13% 22%, rgba(255, 255, 255, 0.85) 0 2px, transparent 2.5px),
+    radial-gradient(circle at 84% 36%, rgba(255, 255, 255, 0.75) 0 2px, transparent 2.5px),
+    radial-gradient(circle at 66% 13%, rgba(255, 255, 255, 0.6) 0 1.5px, transparent 2px),
+    linear-gradient(145deg, #d9e6dc 0%, #f1eadc 60%, #e8d9c7 100%);
+}
+
+@media (max-width: 380px) {
+  .font-display {
+    letter-spacing: -0.045em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
