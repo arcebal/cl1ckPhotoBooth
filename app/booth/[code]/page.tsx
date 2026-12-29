@@ -26,8 +26,10 @@ type SyncMessage =
   | { type: "filter"; filterIndex: number }
   | { type: "design"; designId: StripDesignId }
   | { type: "activeShot"; slot: number }
-  | { type: "shot"; slot: number; dataUrl: string; nextActiveShot: number };
+  | { type: "shotStart"; id: string; slot: number; nextActiveShot: number; total: number }
+  | { type: "shotChunk"; id: string; index: number; data: string };
 
+const CHUNK_SIZE = 10_000;
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
@@ -56,6 +58,9 @@ export default function BoothRoomPage() {
 
   const roomRef = useRef<Room | null>(null);
   const videoElsRef = useRef<Map<string, HTMLVideoElement>>(new Map());
+  const incomingShotsRef = useRef<
+    Map<string, { slot: number; nextActiveShot: number; total: number; parts: string[]; received: number }>
+  >(new Map());
 
   function broadcast(msg: SyncMessage) {
     const room = roomRef.current;
@@ -167,15 +172,31 @@ export default function BoothRoomPage() {
             setDesignId(msg.designId);
           } else if (msg.type === "activeShot" && typeof msg.slot === "number") {
             setActiveShot(msg.slot);
-          } else if (msg.type === "shot" && typeof msg.slot === "number" && msg.dataUrl) {
-            setPhotos((prev) => {
-              const next = [...prev];
-              next[msg.slot] = msg.dataUrl;
-              return next;
+          } else if (msg.type === "shotStart") {
+            incomingShotsRef.current.set(msg.id, {
+              slot: msg.slot,
+              nextActiveShot: msg.nextActiveShot,
+              total: msg.total,
+              parts: new Array<string>(msg.total),
+              received: 0,
             });
-            setActiveShot(msg.nextActiveShot);
-            triggerFlash();
-            setFeedback({ kind: "info", text: `Shared shot ${msg.slot + 1} captured!` });
+          } else if (msg.type === "shotChunk") {
+            const entry = incomingShotsRef.current.get(msg.id);
+            if (!entry || entry.parts[msg.index] !== undefined) return;
+            entry.parts[msg.index] = msg.data;
+            entry.received += 1;
+            if (entry.received === entry.total) {
+              const dataUrl = entry.parts.join("");
+              incomingShotsRef.current.delete(msg.id);
+              setPhotos((prev) => {
+                const next = [...prev];
+                next[entry.slot] = dataUrl;
+                return next;
+              });
+              setActiveShot(entry.nextActiveShot);
+              triggerFlash();
+              setFeedback({ kind: "info", text: `Shared shot ${entry.slot + 1} captured!` });
+            }
           }
         } catch {
           // Ignore malformed payloads.
@@ -313,7 +334,19 @@ export default function BoothRoomPage() {
     setActiveShot(nextSlot);
     triggerFlash();
     setFeedback({ kind: "info", text: `Saved shared shot ${activeShot + 1}.` });
-    broadcast({ type: "shot", slot: activeShot, dataUrl, nextActiveShot: nextSlot });
+
+    // Send captured shot in small reliable chunks (LiveKit packets are capped ~15 KiB).
+    const shotId = crypto.randomUUID().slice(0, 8);
+    const total = Math.ceil(dataUrl.length / CHUNK_SIZE);
+    broadcast({ type: "shotStart", id: shotId, slot: activeShot, nextActiveShot: nextSlot, total });
+    for (let index = 0; index < total; index++) {
+      broadcast({
+        type: "shotChunk",
+        id: shotId,
+        index,
+        data: dataUrl.slice(index * CHUNK_SIZE, (index + 1) * CHUNK_SIZE),
+      });
+    }
   }
 
   async function runExport(action: "jpeg" | "pdf" | "print") {
