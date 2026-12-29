@@ -1,0 +1,474 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { Room, RoomEvent, Track, type RemoteTrack, type RemoteParticipant } from "livekit-client";
+import { CameraIcon, Snowflake } from "@/components/icons";
+import {
+  FILTERS,
+  STRIP_DESIGNS,
+  type StripDesignId,
+  coverCropRect,
+  printStrip,
+  saveStripJpeg,
+  saveStripPdf,
+} from "@/lib/strip";
+
+interface Tile {
+  id: string;
+  label: string;
+  isLocal: boolean;
+  track: MediaStreamTrack | null;
+}
+
+export default function BoothRoomPage() {
+  const params = useParams<{ code: string }>();
+  const roomCode = String(params?.code ?? "").toLowerCase();
+
+  const [displayName, setDisplayName] = useState("");
+  const [joining, setJoining] = useState(false);
+  const [connected, setConnected] = useState(false);
+  const [tiles, setTiles] = useState<Tile[]>([]);
+  const [photos, setPhotos] = useState<Array<string | null>>([null, null, null, null]);
+  const [activeShot, setActiveShot] = useState(0);
+  const [filterIndex, setFilterIndex] = useState(0);
+  const [designId, setDesignId] = useState<StripDesignId>("classic");
+  const [exporting, setExporting] = useState(false);
+  const [isFlashing, setIsFlashing] = useState(false);
+  const [feedback, setFeedback] = useState<{ kind: "error" | "info"; text: string } | null>(null);
+
+  const roomRef = useRef<Room | null>(null);
+  const videoElsRef = useRef<Map<string, HTMLVideoElement>>(new Map());
+
+  const activeFilter = FILTERS[filterIndex] ?? FILTERS[0];
+  const completed = photos.filter(Boolean).length;
+
+  useEffect(() => {
+    return () => {
+      roomRef.current?.disconnect();
+      roomRef.current = null;
+    };
+  }, []);
+
+  // Sync MediaStreamTrack objects into mounted <video> elements.
+  useEffect(() => {
+    tiles.forEach((tile) => {
+      const el = videoElsRef.current.get(tile.id);
+      if (!el) return;
+      if (tile.track) {
+        const current = el.srcObject as MediaStream | null;
+        if (!current || current.getVideoTracks()[0]?.id !== tile.track.id) {
+          el.srcObject = new MediaStream([tile.track]);
+        }
+      } else {
+        el.srcObject = null;
+      }
+    });
+  }, [tiles]);
+
+  async function joinRoom(event: React.FormEvent) {
+    event.preventDefault();
+    if (joining || connected) return;
+    setJoining(true);
+    setFeedback(null);
+
+    try {
+      const res = await fetch("/api/livekit/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ roomCode, displayName: displayName.trim() || "Guest" }),
+      });
+      const data = (await res.json()) as { token?: string; url?: string; error?: string };
+      if (!res.ok || !data.token || !data.url) {
+        throw new Error(data.error ?? "Could not join room.");
+      }
+
+      const room = new Room();
+      roomRef.current = room;
+
+      const updateRemote = (track: RemoteTrack, participant: RemoteParticipant, add: boolean) => {
+        if (track.kind !== Track.Kind.Video) return;
+        setTiles((prev) => {
+          const rest = prev.filter((t) => t.id !== participant.identity);
+          if (!add) return rest;
+          return [
+            ...rest,
+            {
+              id: participant.identity,
+              label: participant.name || "Friend",
+              isLocal: false,
+              track: track.mediaStreamTrack ?? null,
+            },
+          ];
+        });
+      };
+
+      room.on(RoomEvent.TrackSubscribed, (track, _pub, participant) => {
+        updateRemote(track, participant, true);
+      });
+      room.on(RoomEvent.TrackUnsubscribed, (track, _pub, participant) => {
+        updateRemote(track, participant, false);
+      });
+      room.on(RoomEvent.ParticipantDisconnected, (participant) => {
+        setTiles((prev) => prev.filter((t) => t.id !== participant.identity));
+      });
+      room.on(RoomEvent.Disconnected, () => {
+        setConnected(false);
+        setTiles([]);
+      });
+
+      await room.connect(data.url, data.token);
+      await room.localParticipant.setCameraEnabled(true);
+
+      const localPub = room.localParticipant.getTrackPublication(Track.Source.Camera);
+      const localTrack = localPub?.track?.mediaStreamTrack ?? null;
+
+      setTiles([
+        {
+          id: "local",
+          label: displayName.trim() || "You",
+          isLocal: true,
+          track: localTrack,
+        },
+      ]);
+      setConnected(true);
+      setFeedback({ kind: "info", text: "Connected! Share this page link so others can join." });
+    } catch (err) {
+      roomRef.current?.disconnect();
+      roomRef.current = null;
+      setFeedback({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Could not connect to live booth.",
+      });
+    } finally {
+      setJoining(false);
+    }
+  }
+
+  function leaveRoom() {
+    roomRef.current?.disconnect();
+    roomRef.current = null;
+    setConnected(false);
+    setTiles([]);
+    setFeedback(null);
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setFeedback({ kind: "info", text: "Live booth link copied!" });
+    } catch {
+      setFeedback({ kind: "error", text: "Could not copy link. Copy the address bar instead." });
+    }
+  }
+
+  function captureCombinedShot() {
+    const activeVideos = tiles
+      .map((tile) => ({
+        tile,
+        el: videoElsRef.current.get(tile.id),
+      }))
+      .filter((item): item is { tile: Tile; el: HTMLVideoElement } =>
+        Boolean(item.el && item.el.videoWidth > 0 && item.el.videoHeight > 0)
+      );
+
+    if (activeVideos.length === 0) {
+      setFeedback({ kind: "error", text: "Waiting for camera video before taking a shot." });
+      return;
+    }
+
+    // Combine all participants side-by-side into a single 1280x960 frame.
+    const W = 1280;
+    const H = 960;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    ctx.fillStyle = "#173f31";
+    ctx.fillRect(0, 0, W, H);
+
+    const cols = activeVideos.length;
+    const cellW = W / cols;
+
+    activeVideos.forEach(({ tile, el }, i) => {
+      const crop = coverCropRect(el.videoWidth, el.videoHeight, cellW, H);
+      ctx.save();
+      if (tile.isLocal) {
+        ctx.translate(i * cellW + cellW, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, cellW, H);
+      } else {
+        ctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, i * cellW, 0, cellW, H);
+      }
+      ctx.restore();
+    });
+
+    const next = [...photos];
+    next[activeShot] = canvas.toDataURL("image/jpeg", 0.9);
+    setPhotos(next);
+    setIsFlashing(true);
+    window.setTimeout(() => setIsFlashing(false), 180);
+    setFeedback({ kind: "info", text: `Saved shared shot ${activeShot + 1}.` });
+    const after = next.findIndex((p, i) => i > activeShot && p === null);
+    const first = next.findIndex((p) => p === null);
+    setActiveShot(after !== -1 ? after : first !== -1 ? first : activeShot);
+  }
+
+  async function runExport(action: "jpeg" | "pdf" | "print") {
+    if (completed < 4 || exporting) return;
+    setExporting(true);
+    setFeedback(null);
+    try {
+      if (action === "jpeg") {
+        await saveStripJpeg(photos, activeFilter.css, designId);
+        setFeedback({ kind: "info", text: "JPEG strip saved." });
+      } else if (action === "pdf") {
+        await saveStripPdf(photos, activeFilter.css, designId);
+        setFeedback({ kind: "info", text: "PDF strip saved." });
+      } else {
+        const res = await printStrip(photos, activeFilter.css, designId);
+        if (!res.ok && res.error) setFeedback({ kind: "error", text: res.error });
+      }
+    } catch {
+      setFeedback({ kind: "error", text: "Could not export strip." });
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  return (
+    <main className="relative min-h-screen overflow-hidden bg-[#f6f0e5] text-[#173f31]">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-2 bg-[repeating-linear-gradient(90deg,#b11f2a_0_46px,#f6f0e5_46px_58px,#1d6048_58px_104px,#f6f0e5_104px_116px)]" />
+      <Snowflake className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[#b11f2a]/7" />
+
+      <header className="relative z-10 mx-auto flex w-full max-w-[1200px] items-center justify-between px-5 pb-5 pt-7 sm:px-9">
+        <Link href="/" className="flex items-center gap-3">
+          <span className="grid h-10 w-10 place-items-center rounded-full bg-[#b3212d] text-[#fffaf1] shadow-sm">
+            <CameraIcon className="h-5 w-5" />
+          </span>
+          <span className="font-display text-[23px] font-bold tracking-[-0.03em]">cl1ck</span>
+        </Link>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full border border-[#d9cfbe] bg-white/60 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[#5f705f]">
+            Room {roomCode}
+          </span>
+          <button
+            type="button"
+            onClick={copyLink}
+            className="rounded-full border border-[#1d6048] bg-[#1d6048] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#174f39]"
+          >
+            Copy link
+          </button>
+        </div>
+      </header>
+
+      <section className="relative z-10 mx-auto w-full max-w-[1000px] px-5 pb-14 sm:px-9">
+        <div className="overflow-hidden rounded-[28px] bg-[#183d31] p-4 shadow-[0_30px_80px_rgba(58,60,42,.18)] sm:p-6">
+          {!connected ? (
+            <form onSubmit={joinRoom} className="mx-auto max-w-md py-10 text-center text-white">
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#f0ca61]">
+                Live duo &amp; group booth
+              </p>
+              <h1 className="font-display mt-2 text-3xl font-bold">Ready to join?</h1>
+              <p className="mt-2 text-xs text-white/70">
+                Enter your name to step into the shared frame. Everyone in the room appears together
+                in every shot.
+              </p>
+              <input
+                type="text"
+                required
+                maxLength={32}
+                placeholder="Your name"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                className="mt-6 w-full rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/45 outline-none focus:border-[#f0ca61]"
+              />
+              <button
+                type="submit"
+                disabled={joining}
+                className="mt-4 w-full rounded-xl bg-[#b3212d] py-3 text-sm font-extrabold text-white transition hover:bg-[#9e1924] disabled:opacity-50"
+              >
+                {joining ? "Connecting..." : "Join live booth"}
+              </button>
+              <div className="mt-3 min-h-[36px]">
+                {feedback && (
+                  <p
+                    role={feedback.kind === "error" ? "alert" : "status"}
+                    className={`rounded-xl px-3 py-2 text-xs ${
+                      feedback.kind === "error"
+                        ? "bg-[#7d2529]/75 text-white"
+                        : "bg-[#244b3e] text-[#f0ca61]"
+                    }`}
+                  >
+                    {feedback.text}
+                  </p>
+                )}
+              </div>
+            </form>
+          ) : (
+            <>
+              <div className="mb-3 flex items-center justify-between text-[11px] text-white/75">
+                <span className="flex items-center gap-2 font-bold uppercase tracking-[0.14em]">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-[#e6484f]" />
+                  {tiles.length} in frame
+                </span>
+                <button
+                  type="button"
+                  onClick={leaveRoom}
+                  className="rounded-full border border-white/25 px-3 py-1 font-bold hover:border-white/50 hover:text-white"
+                >
+                  Leave room
+                </button>
+              </div>
+
+              <div className="relative aspect-[4/3] overflow-hidden rounded-[18px] bg-[#102c23]">
+                <div
+                  className="grid h-full w-full"
+                  style={{ gridTemplateColumns: `repeat(${Math.max(tiles.length, 1)}, minmax(0, 1fr))` }}
+                >
+                  {tiles.map((tile) => (
+                    <div key={tile.id} className="relative h-full w-full overflow-hidden">
+                      <video
+                        autoPlay
+                        muted={tile.isLocal}
+                        playsInline
+                        ref={(el) => {
+                          if (el) videoElsRef.current.set(tile.id, el);
+                          else videoElsRef.current.delete(tile.id);
+                        }}
+                        className={`h-full w-full object-cover ${tile.isLocal ? "scale-x-[-1]" : ""}`}
+                        style={{ filter: activeFilter.css }}
+                      />
+                      <span className="absolute bottom-2.5 left-2.5 rounded-full bg-[#102c23]/75 px-2.5 py-0.5 text-[10px] font-semibold text-white">
+                        {tile.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                {isFlashing && <div className="absolute inset-0 z-20 bg-white" />}
+              </div>
+
+              <div className="mt-4 grid grid-cols-4 gap-2">
+                {photos.map((photo, index) => (
+                  <button
+                    key={index}
+                    type="button"
+                    onClick={() => setActiveShot(index)}
+                    className={`aspect-[4/3] overflow-hidden rounded-xl border-2 transition ${
+                      index === activeShot ? "border-[#f0ca61]" : "border-white/10 opacity-70"
+                    }`}
+                  >
+                    {photo ? (
+                      <img
+                        src={photo}
+                        alt={`Shared shot ${index + 1}`}
+                        className="h-full w-full object-cover"
+                        style={{ filter: activeFilter.css }}
+                      />
+                    ) : (
+                      <span className="grid h-full w-full place-items-center bg-[#244b3e] text-xs font-bold text-white/55">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white/50">
+                  Filter
+                </span>
+                {FILTERS.map((f, i) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setFilterIndex(i)}
+                    className={`rounded-full border px-3 py-1 text-[11px] font-bold ${
+                      i === filterIndex
+                        ? "border-[#f0ca61] bg-[#f0ca61] text-[#173f31]"
+                        : "border-white/20 text-white/65 hover:text-white"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              {feedback && (
+                <p
+                  role={feedback.kind === "error" ? "alert" : "status"}
+                  className={`mt-3 rounded-xl px-3 py-2 text-center text-xs ${
+                    feedback.kind === "error"
+                      ? "bg-[#7d2529]/75 text-white"
+                      : "bg-[#244b3e] text-[#f0ca61]"
+                  }`}
+                >
+                  {feedback.text}
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={captureCombinedShot}
+                className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#b3212d] text-sm font-extrabold text-white transition hover:bg-[#9e1924]"
+              >
+                <CameraIcon className="h-5 w-5" />
+                Take shared shot ({activeShot + 1}/4)
+              </button>
+
+              <div className="mt-4 flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white/50">
+                  Strip
+                </span>
+                {STRIP_DESIGNS.map((design) => (
+                  <button
+                    key={design.id}
+                    type="button"
+                    onClick={() => setDesignId(design.id)}
+                    className={`rounded-full border px-3 py-1 text-[11px] font-bold ${
+                      design.id === designId
+                        ? "border-[#f0ca61] bg-[#f0ca61] text-[#173f31]"
+                        : "border-white/20 text-white/65 hover:text-white"
+                    }`}
+                  >
+                    {design.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  disabled={completed < 4 || exporting}
+                  onClick={() => runExport("jpeg")}
+                  className="min-h-11 rounded-xl bg-[#1d6048] text-xs font-extrabold text-white disabled:opacity-35"
+                >
+                  Save JPEG
+                </button>
+                <button
+                  type="button"
+                  disabled={completed < 4 || exporting}
+                  onClick={() => runExport("pdf")}
+                  className="min-h-11 rounded-xl bg-[#b3212d] text-xs font-extrabold text-white disabled:opacity-35"
+                >
+                  Save PDF
+                </button>
+                <button
+                  type="button"
+                  disabled={completed < 4 || exporting}
+                  onClick={() => runExport("print")}
+                  className="min-h-11 rounded-xl border border-white/25 text-xs font-extrabold text-white disabled:opacity-35"
+                >
+                  Print
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}
