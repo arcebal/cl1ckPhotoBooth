@@ -22,6 +22,15 @@ interface Tile {
   track: MediaStreamTrack | null;
 }
 
+type SyncMessage =
+  | { type: "filter"; filterIndex: number }
+  | { type: "design"; designId: StripDesignId }
+  | { type: "activeShot"; slot: number }
+  | { type: "shot"; slot: number; dataUrl: string; nextActiveShot: number };
+
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder();
+
 export default function BoothRoomPage() {
   const params = useParams<{ code: string }>();
   const searchParams = useSearchParams();
@@ -47,6 +56,35 @@ export default function BoothRoomPage() {
 
   const roomRef = useRef<Room | null>(null);
   const videoElsRef = useRef<Map<string, HTMLVideoElement>>(new Map());
+
+  function broadcast(msg: SyncMessage) {
+    const room = roomRef.current;
+    if (!room) return;
+    const payload = textEncoder.encode(JSON.stringify(msg));
+    room.localParticipant.publishData(payload, { reliable: true }).catch(() => {
+      // Ignore transient data-channel errors so local UI stays responsive.
+    });
+  }
+
+  function triggerFlash() {
+    setIsFlashing(true);
+    window.setTimeout(() => setIsFlashing(false), 180);
+  }
+
+  function selectFilter(index: number) {
+    setFilterIndex(index);
+    broadcast({ type: "filter", filterIndex: index });
+  }
+
+  function selectDesign(id: StripDesignId) {
+    setDesignId(id);
+    broadcast({ type: "design", designId: id });
+  }
+
+  function selectShot(slot: number) {
+    setActiveShot(slot);
+    broadcast({ type: "activeShot", slot });
+  }
 
   const activeFilter = FILTERS[filterIndex] ?? FILTERS[0];
   const completed = photos.filter(Boolean).length;
@@ -120,6 +158,29 @@ export default function BoothRoomPage() {
       room.on(RoomEvent.ParticipantDisconnected, (participant) => {
         setTiles((prev) => prev.filter((t) => t.id !== participant.identity));
       });
+      room.on(RoomEvent.DataReceived, (payload) => {
+        try {
+          const msg = JSON.parse(textDecoder.decode(payload)) as SyncMessage;
+          if (msg.type === "filter" && typeof msg.filterIndex === "number") {
+            setFilterIndex(msg.filterIndex);
+          } else if (msg.type === "design" && msg.designId) {
+            setDesignId(msg.designId);
+          } else if (msg.type === "activeShot" && typeof msg.slot === "number") {
+            setActiveShot(msg.slot);
+          } else if (msg.type === "shot" && typeof msg.slot === "number" && msg.dataUrl) {
+            setPhotos((prev) => {
+              const next = [...prev];
+              next[msg.slot] = msg.dataUrl;
+              return next;
+            });
+            setActiveShot(msg.nextActiveShot);
+            triggerFlash();
+            setFeedback({ kind: "info", text: `Shared shot ${msg.slot + 1} captured!` });
+          }
+        } catch {
+          // Ignore malformed payloads.
+        }
+      });
       room.on(RoomEvent.Disconnected, () => {
         setConnected(false);
         setTiles([]);
@@ -130,15 +191,37 @@ export default function BoothRoomPage() {
 
       const localPub = room.localParticipant.getTrackPublication(Track.Source.Camera);
       const localTrack = localPub?.track?.mediaStreamTrack ?? null;
+      const localTile: Tile = {
+        id: "local",
+        label: `${displayName.trim() || "You"}${isHost ? " (Host)" : ""}`,
+        isLocal: true,
+        track: localTrack,
+      };
 
-      setTiles([
-        {
-          id: "local",
-          label: `${displayName.trim() || "You"}${isHost ? " (Host)" : ""}`,
-          isLocal: true,
-          track: localTrack,
-        },
-      ]);
+      // Merge remote participants already in the room so guests always see the host.
+      const existingRemotes: Tile[] = [];
+      room.remoteParticipants.forEach((participant) => {
+        participant.videoTrackPublications.forEach((pub) => {
+          if (pub.track?.mediaStreamTrack) {
+            existingRemotes.push({
+              id: participant.identity,
+              label: participant.name || "Friend",
+              isLocal: false,
+              track: pub.track.mediaStreamTrack,
+            });
+          }
+        });
+      });
+
+      setTiles((prev) => {
+        const merged = new Map<string, Tile>();
+        merged.set("local", localTile);
+        prev.forEach((t) => {
+          if (t.id !== "local") merged.set(t.id, t);
+        });
+        existingRemotes.forEach((t) => merged.set(t.id, t));
+        return Array.from(merged.values());
+      });
       setConnected(true);
       setFeedback({
         kind: "info",
@@ -190,9 +273,10 @@ export default function BoothRoomPage() {
       return;
     }
 
-    // Combine all participants side-by-side into a single 1280x960 frame.
-    const W = 1280;
-    const H = 960;
+    // Combine all participants side-by-side into a single 800x600 frame so it
+    // stays crisp for strip slots AND small enough to sync over LiveKit DataChannel.
+    const W = 800;
+    const H = 600;
     const canvas = document.createElement("canvas");
     canvas.width = W;
     canvas.height = H;
@@ -218,15 +302,18 @@ export default function BoothRoomPage() {
       ctx.restore();
     });
 
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.68);
     const next = [...photos];
-    next[activeShot] = canvas.toDataURL("image/jpeg", 0.9);
-    setPhotos(next);
-    setIsFlashing(true);
-    window.setTimeout(() => setIsFlashing(false), 180);
-    setFeedback({ kind: "info", text: `Saved shared shot ${activeShot + 1}.` });
+    next[activeShot] = dataUrl;
     const after = next.findIndex((p, i) => i > activeShot && p === null);
     const first = next.findIndex((p) => p === null);
-    setActiveShot(after !== -1 ? after : first !== -1 ? first : activeShot);
+    const nextSlot = after !== -1 ? after : first !== -1 ? first : activeShot;
+
+    setPhotos(next);
+    setActiveShot(nextSlot);
+    triggerFlash();
+    setFeedback({ kind: "info", text: `Saved shared shot ${activeShot + 1}.` });
+    broadcast({ type: "shot", slot: activeShot, dataUrl, nextActiveShot: nextSlot });
   }
 
   async function runExport(action: "jpeg" | "pdf" | "print") {
@@ -387,7 +474,7 @@ export default function BoothRoomPage() {
                   <button
                     key={index}
                     type="button"
-                    onClick={() => setActiveShot(index)}
+                    onClick={() => selectShot(index)}
                     className={`aspect-[4/3] overflow-hidden rounded-xl border-2 transition ${
                       index === activeShot ? "border-[#f0ca61]" : "border-white/10 opacity-70"
                     }`}
@@ -416,7 +503,7 @@ export default function BoothRoomPage() {
                   <button
                     key={f.id}
                     type="button"
-                    onClick={() => setFilterIndex(i)}
+                    onClick={() => selectFilter(i)}
                     className={`rounded-full border px-3 py-1 text-[11px] font-bold ${
                       i === filterIndex
                         ? "border-[#f0ca61] bg-[#f0ca61] text-[#173f31]"
@@ -458,7 +545,7 @@ export default function BoothRoomPage() {
                   <button
                     key={design.id}
                     type="button"
-                    onClick={() => setDesignId(design.id)}
+                    onClick={() => selectDesign(design.id)}
                     className={`rounded-full border px-3 py-1 text-[11px] font-bold ${
                       design.id === designId
                         ? "border-[#f0ca61] bg-[#f0ca61] text-[#173f31]"
@@ -475,7 +562,7 @@ export default function BoothRoomPage() {
                   type="button"
                   disabled={completed < 4 || exporting}
                   onClick={() => runExport("jpeg")}
-                  className="min-h-11 rounded-xl bg-[#1d6048] text-xs font-extrabold text-white disabled:opacity-35"
+                  className="min-h-11 rounded-xl bg-[#1d6048] text-xs font-extrabold text-white transition hover:bg-[#174f39] disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/55"
                 >
                   Save JPEG
                 </button>
@@ -483,7 +570,7 @@ export default function BoothRoomPage() {
                   type="button"
                   disabled={completed < 4 || exporting}
                   onClick={() => runExport("pdf")}
-                  className="min-h-11 rounded-xl bg-[#b3212d] text-xs font-extrabold text-white disabled:opacity-35"
+                  className="min-h-11 rounded-xl bg-[#b3212d] text-xs font-extrabold text-white transition hover:bg-[#9e1924] disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/55"
                 >
                   Save PDF
                 </button>
@@ -491,7 +578,7 @@ export default function BoothRoomPage() {
                   type="button"
                   disabled={completed < 4 || exporting}
                   onClick={() => runExport("print")}
-                  className="min-h-11 rounded-xl border border-white/25 text-xs font-extrabold text-white disabled:opacity-35"
+                  className="min-h-11 rounded-xl border border-white/25 text-xs font-extrabold text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:border-white/15 disabled:text-white/55"
                 >
                   Print
                 </button>
