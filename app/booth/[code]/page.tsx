@@ -26,6 +26,10 @@ type SyncMessage =
   | { type: "filter"; filterIndex: number }
   | { type: "design"; designId: StripDesignId }
   | { type: "activeShot"; slot: number }
+  | { type: "timer"; enabled: boolean }
+  | { type: "countdown"; value: number | null }
+  | { type: "clear"; slot: number }
+  | { type: "reset" }
   | { type: "shotStart"; id: string; slot: number; nextActiveShot: number; total: number }
   | { type: "shotChunk"; id: string; index: number; data: string };
 
@@ -54,10 +58,14 @@ export default function BoothRoomPage() {
   const [designId, setDesignId] = useState<StripDesignId>("classic");
   const [exporting, setExporting] = useState(false);
   const [isFlashing, setIsFlashing] = useState(false);
+  const [timerEnabled, setTimerEnabled] = useState(false);
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const [previewSlot, setPreviewSlot] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ kind: "error" | "info"; text: string } | null>(null);
 
   const roomRef = useRef<Room | null>(null);
   const videoElsRef = useRef<Map<string, HTMLVideoElement>>(new Map());
+  const countdownTimerRef = useRef<number | null>(null);
   const incomingShotsRef = useRef<
     Map<string, { slot: number; nextActiveShot: number; total: number; parts: string[]; received: number }>
   >(new Map());
@@ -88,7 +96,33 @@ export default function BoothRoomPage() {
 
   function selectShot(slot: number) {
     setActiveShot(slot);
+    setPreviewSlot(photos[slot] ? (previewSlot === slot ? null : slot) : null);
     broadcast({ type: "activeShot", slot });
+  }
+
+  function toggleTimer() {
+    const next = !timerEnabled;
+    setTimerEnabled(next);
+    broadcast({ type: "timer", enabled: next });
+  }
+
+  function clearShot(slot: number) {
+    setPhotos((prev) => {
+      const next = [...prev];
+      next[slot] = null;
+      return next;
+    });
+    setActiveShot(slot);
+    if (previewSlot === slot) setPreviewSlot(null);
+    broadcast({ type: "clear", slot });
+  }
+
+  function resetAll() {
+    setPhotos([null, null, null, null]);
+    setActiveShot(0);
+    setPreviewSlot(null);
+    setFeedback(null);
+    broadcast({ type: "reset" });
   }
 
   const activeFilter = FILTERS[filterIndex] ?? FILTERS[0];
@@ -96,6 +130,9 @@ export default function BoothRoomPage() {
 
   useEffect(() => {
     return () => {
+      if (countdownTimerRef.current !== null) {
+        window.clearInterval(countdownTimerRef.current);
+      }
       roomRef.current?.disconnect();
       roomRef.current = null;
     };
@@ -172,6 +209,22 @@ export default function BoothRoomPage() {
             setDesignId(msg.designId);
           } else if (msg.type === "activeShot" && typeof msg.slot === "number") {
             setActiveShot(msg.slot);
+          } else if (msg.type === "timer" && typeof msg.enabled === "boolean") {
+            setTimerEnabled(msg.enabled);
+          } else if (msg.type === "countdown") {
+            setCountdown(msg.value);
+          } else if (msg.type === "clear" && typeof msg.slot === "number") {
+            setPhotos((prev) => {
+              const next = [...prev];
+              next[msg.slot] = null;
+              return next;
+            });
+            setActiveShot(msg.slot);
+            setPreviewSlot((cur) => (cur === msg.slot ? null : cur));
+          } else if (msg.type === "reset") {
+            setPhotos([null, null, null, null]);
+            setActiveShot(0);
+            setPreviewSlot(null);
           } else if (msg.type === "shotStart") {
             incomingShotsRef.current.set(msg.id, {
               slot: msg.slot,
@@ -277,6 +330,33 @@ export default function BoothRoomPage() {
     } catch {
       setFeedback({ kind: "error", text: "Could not copy link. Copy the address bar without ?host=1." });
     }
+  }
+
+  function handleShutter() {
+    if (countdown !== null) return;
+    setPreviewSlot(null);
+    if (!timerEnabled) {
+      captureCombinedShot();
+      return;
+    }
+    let remaining = 3;
+    setCountdown(remaining);
+    broadcast({ type: "countdown", value: remaining });
+    countdownTimerRef.current = window.setInterval(() => {
+      remaining -= 1;
+      if (remaining > 0) {
+        setCountdown(remaining);
+        broadcast({ type: "countdown", value: remaining });
+        return;
+      }
+      if (countdownTimerRef.current !== null) {
+        window.clearInterval(countdownTimerRef.current);
+        countdownTimerRef.current = null;
+      }
+      setCountdown(null);
+      broadcast({ type: "countdown", value: null });
+      captureCombinedShot();
+    }, 1000);
   }
 
   function captureCombinedShot() {
@@ -499,53 +579,119 @@ export default function BoothRoomPage() {
                     </div>
                   ))}
                 </div>
-                {isFlashing && <div className="absolute inset-0 z-20 bg-white" />}
+                {previewSlot !== null && photos[previewSlot] && (
+                  <div className="absolute inset-0 z-10 bg-[#102c23]">
+                    <img
+                      src={photos[previewSlot]!}
+                      alt={`Preview shot ${previewSlot + 1}`}
+                      className="h-full w-full object-cover"
+                      style={{ filter: activeFilter.css }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setPreviewSlot(null)}
+                      className="absolute right-3 top-3 rounded-full bg-[#102c23]/85 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur transition hover:bg-[#173f31]"
+                    >
+                      Back to live
+                    </button>
+                    <span className="absolute bottom-3 left-3 rounded-full bg-[#102c23]/80 px-3 py-1 text-[10px] font-semibold text-[#f0ca61]">
+                      Shot {previewSlot + 1} preview
+                    </span>
+                  </div>
+                )}
+                {countdown !== null && (
+                  <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-[#102c23]/45 backdrop-blur-[2px]">
+                    <span className="font-display text-8xl font-bold text-[#f0ca61] drop-shadow-lg">
+                      {countdown}
+                    </span>
+                  </div>
+                )}
+                {isFlashing && <div className="absolute inset-0 z-30 bg-white" />}
               </div>
 
               <div className="mt-4 grid grid-cols-4 gap-2">
                 {photos.map((photo, index) => (
-                  <button
-                    key={index}
-                    type="button"
-                    onClick={() => selectShot(index)}
-                    className={`aspect-[4/3] overflow-hidden rounded-xl border-2 transition ${
-                      index === activeShot ? "border-[#f0ca61]" : "border-white/10 opacity-70"
-                    }`}
-                  >
-                    {photo ? (
-                      <img
-                        src={photo}
-                        alt={`Shared shot ${index + 1}`}
-                        className="h-full w-full object-cover"
-                        style={{ filter: activeFilter.css }}
-                      />
-                    ) : (
-                      <span className="grid h-full w-full place-items-center bg-[#244b3e] text-xs font-bold text-white/55">
-                        {String(index + 1).padStart(2, "0")}
-                      </span>
+                  <div key={index} className="group relative aspect-[4/3]">
+                    <button
+                      type="button"
+                      aria-label={photo ? `Preview shot ${index + 1}` : `Select shot ${index + 1}`}
+                      onClick={() => selectShot(index)}
+                      className={`h-full w-full overflow-hidden rounded-xl border-2 transition ${
+                        previewSlot === index
+                          ? "border-[#f0ca61] ring-2 ring-[#f0ca61]/40"
+                          : index === activeShot
+                            ? "border-[#f0ca61]"
+                            : "border-white/10 opacity-75 hover:opacity-100"
+                      }`}
+                    >
+                      {photo ? (
+                        <img
+                          src={photo}
+                          alt={`Shared shot ${index + 1}`}
+                          className="h-full w-full object-cover"
+                          style={{ filter: activeFilter.css }}
+                        />
+                      ) : (
+                        <span className="grid h-full w-full place-items-center bg-[#244b3e] text-xs font-bold text-white/55">
+                          {String(index + 1).padStart(2, "0")}
+                        </span>
+                      )}
+                    </button>
+                    {photo && (
+                      <button
+                        type="button"
+                        aria-label={`Clear shot ${index + 1}`}
+                        onClick={() => clearShot(index)}
+                        className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-[#102c23]/85 text-[11px] font-bold text-white opacity-90 transition hover:bg-[#b3212d] sm:opacity-0 sm:group-hover:opacity-100"
+                      >
+                        ×
+                      </button>
                     )}
-                  </button>
+                  </div>
                 ))}
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                <span className="mr-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white/50">
-                  Filter
-                </span>
-                {FILTERS.map((f, i) => (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white/50">
+                    Filter
+                  </span>
+                  {FILTERS.map((f, i) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => selectFilter(i)}
+                      className={`rounded-full border px-3 py-1 text-[11px] font-bold ${
+                        i === filterIndex
+                          ? "border-[#f0ca61] bg-[#f0ca61] text-[#173f31]"
+                          : "border-white/20 text-white/65 hover:text-white"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
                   <button
-                    key={f.id}
                     type="button"
-                    onClick={() => selectFilter(i)}
-                    className={`rounded-full border px-3 py-1 text-[11px] font-bold ${
-                      i === filterIndex
+                    aria-pressed={timerEnabled}
+                    onClick={toggleTimer}
+                    className={`rounded-full border px-3 py-1 text-[11px] font-bold transition ${
+                      timerEnabled
                         ? "border-[#f0ca61] bg-[#f0ca61] text-[#173f31]"
                         : "border-white/20 text-white/65 hover:text-white"
                     }`}
                   >
-                    {f.label}
+                    3s timer
                   </button>
-                ))}
+                </div>
+                {completed > 0 && (
+                  <button
+                    type="button"
+                    onClick={resetAll}
+                    className="rounded-full px-2.5 py-1 text-[11px] font-bold text-white/60 transition hover:bg-white/10 hover:text-white"
+                  >
+                    Start over
+                  </button>
+                )}
               </div>
 
               {feedback && (
@@ -563,11 +709,14 @@ export default function BoothRoomPage() {
 
               <button
                 type="button"
-                onClick={captureCombinedShot}
-                className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#b3212d] text-sm font-extrabold text-white transition hover:bg-[#9e1924]"
+                disabled={countdown !== null}
+                onClick={handleShutter}
+                className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#b3212d] text-sm font-extrabold text-white transition hover:bg-[#9e1924] disabled:opacity-60"
               >
                 <CameraIcon className="h-5 w-5" />
-                Take shared shot ({activeShot + 1}/4)
+                {countdown !== null
+                  ? `Capturing in ${countdown}...`
+                  : `Take shared shot (${activeShot + 1}/4)`}
               </button>
 
               <div className="mt-4 flex flex-wrap items-center gap-1.5">

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabaseClient } from "@/lib/supabase/client";
@@ -75,6 +76,12 @@ export function AuthBar() {
   if (user) {
     return (
       <div className="flex items-center gap-2">
+        <Link
+          href="/my-strips"
+          className="rounded-full border border-[#d9cfbe] bg-white/60 px-3.5 py-1.5 text-xs font-bold text-[#173f31] transition hover:border-[#aab5a8] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1d6048]"
+        >
+          My strips
+        </Link>
         <span className="hidden max-w-[160px] truncate rounded-full border border-[#d9cfbe] bg-white/55 px-3 py-1.5 text-[11px] font-semibold text-[#324f40] sm:inline-block">
           {user.email}
         </span>

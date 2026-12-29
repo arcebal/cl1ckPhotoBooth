@@ -44,6 +44,8 @@ export default function Home() {
   const [cameraOn, setCameraOn] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: "error" | "info"; text: string } | null>(null);
   const [isFlashing, setIsFlashing] = useState(false);
+  const [timerEnabled, setTimerEnabled] = useState(false);
+  const [countdown, setCountdown] = useState<number | null>(null);
   const [filterIndex, setFilterIndex] = useState(0);
   const [designId, setDesignId] = useState<StripDesignId>("classic");
   const [exporting, setExporting] = useState(false);
@@ -51,6 +53,7 @@ export default function Home() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const countdownTimerRef = useRef<number | null>(null);
 
   const selectedMode = MODES.find((m) => m.id === mode) ?? MODES[0];
   const activeFilter = FILTERS[filterIndex] ?? FILTERS[0];
@@ -70,9 +73,12 @@ export default function Home() {
     }
   }, [cameraOn]);
 
-  // Always release the camera when leaving the page.
+  // Always release the camera and clear countdown when leaving the page.
   useEffect(() => {
     return () => {
+      if (countdownTimerRef.current !== null) {
+        window.clearInterval(countdownTimerRef.current);
+      }
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
     };
@@ -100,6 +106,29 @@ export default function Home() {
         text: "We couldn't access your camera. Check permissions or upload a photo instead.",
       });
     }
+  }
+
+  function handleShutter() {
+    if (countdown !== null) return;
+    if (!timerEnabled) {
+      capture();
+      return;
+    }
+    let remaining = 3;
+    setCountdown(remaining);
+    countdownTimerRef.current = window.setInterval(() => {
+      remaining -= 1;
+      if (remaining > 0) {
+        setCountdown(remaining);
+        return;
+      }
+      if (countdownTimerRef.current !== null) {
+        window.clearInterval(countdownTimerRef.current);
+        countdownTimerRef.current = null;
+      }
+      setCountdown(null);
+      capture();
+    }, 1000);
   }
 
   function capture() {
@@ -407,6 +436,13 @@ export default function Home() {
                       </svg>
                     </div>
                   )}
+                  {countdown !== null && (
+                    <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-[#102c23]/45 backdrop-blur-[2px]">
+                      <span className="font-display text-8xl font-bold text-[#f0ca61] drop-shadow-lg">
+                        {countdown}
+                      </span>
+                    </div>
+                  )}
                   {isFlashing && <div className="absolute inset-0 z-30 bg-white" />}
                   <div className="pointer-events-none absolute inset-3 rounded-xl border border-white/35" />
                   <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-[#102c23]/80 px-3 py-1.5 text-[10px] font-semibold text-white backdrop-blur">
@@ -477,6 +513,18 @@ export default function Home() {
                       {f.label}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    aria-pressed={timerEnabled}
+                    onClick={() => setTimerEnabled((v) => !v)}
+                    className={`rounded-full border px-3 py-1 text-[11px] font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0ca61] ${
+                      timerEnabled
+                        ? "border-[#f0ca61] bg-[#f0ca61] text-[#173f31]"
+                        : "border-white/20 text-white/65 hover:border-white/40 hover:text-white"
+                    }`}
+                  >
+                    3s timer
+                  </button>
                 </div>
 
                 {completed > 0 && (
@@ -506,11 +554,16 @@ export default function Home() {
               <div className="mt-3 grid grid-cols-1 gap-2.5 sm:mt-4 sm:grid-cols-2">
                 <button
                   type="button"
-                  onClick={cameraOn ? capture : startCamera}
-                  className="flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#b3212d] px-3 text-sm font-extrabold text-white shadow-[0_7px_18px_rgba(121,19,29,.25)] transition hover:bg-[#9e1924] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0ca61] active:scale-[.98]"
+                  disabled={countdown !== null}
+                  onClick={cameraOn ? handleShutter : startCamera}
+                  className="flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#b3212d] px-3 text-sm font-extrabold text-white shadow-[0_7px_18px_rgba(121,19,29,.25)] transition hover:bg-[#9e1924] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0ca61] active:scale-[.98] disabled:opacity-60"
                 >
                   <CameraIcon className="h-5 w-5 shrink-0" />
-                  {cameraOn ? "Take photo" : "Start camera"}
+                  {countdown !== null
+                    ? `Capturing in ${countdown}...`
+                    : cameraOn
+                      ? "Take photo"
+                      : "Start camera"}
                 </button>
                 <button
                   type="button"
