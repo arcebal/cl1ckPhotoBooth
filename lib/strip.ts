@@ -1,3 +1,5 @@
+import { ACTIVE_THEME } from "@/lib/theme";
+
 export type FilterId = "none" | "warm" | "vintage" | "cool" | "noir";
 
 export interface FilterOption {
@@ -159,7 +161,7 @@ export async function composeStrip(
     ctx.fillText("cl1ck", 60, 96);
     ctx.fillStyle = design.subtitleColor;
     ctx.font = "500 22px system-ui, sans-serif";
-    ctx.fillText("Christmas photo booth", 60, 134);
+    ctx.fillText(ACTIVE_THEME.stripSubtitle, 60, 134);
     ctx.textAlign = "right";
     ctx.fillText(dateLabel, design.width - 60, 134);
     ctx.textAlign = "left";
@@ -178,7 +180,7 @@ export async function composeStrip(
     ctx.fillText("cl1ck", design.width / 2, design.height - 134);
     ctx.fillStyle = design.subtitleColor;
     ctx.font = "500 20px system-ui, sans-serif";
-    ctx.fillText(`Christmas booth · ${dateLabel}`, design.width / 2, design.height - 90);
+    ctx.fillText(`${ACTIVE_THEME.stripSubtitle} · ${dateLabel}`, design.width / 2, design.height - 90);
     ctx.textAlign = "left";
   }
 

@@ -8,7 +8,7 @@ import { supabaseClient } from "@/lib/supabase/client";
 export function AuthBar() {
   const [user, setUser] = useState<User | null>(null);
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -44,8 +44,21 @@ export function AuthBar() {
     setBusy(true);
     setMessage(null);
     try {
-      if (mode === "signup") {
-        const { error } = await client.auth.signUp({ email: email.trim(), password });
+      if (mode === "forgot") {
+        const { error } = await client.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: `${window.location.origin}/auth/callback?next=/auth/reset-password`,
+        });
+        if (error) throw error;
+        setMessage({
+          kind: "info",
+          text: "Reset link sent! Check your email inbox.",
+        });
+      } else if (mode === "signup") {
+        const { error } = await client.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+        });
         if (error) throw error;
         setMessage({ kind: "info", text: "Check your email to confirm your account." });
       } else {
@@ -117,7 +130,11 @@ export function AuthBar() {
         >
           <div className="mb-3 flex items-center justify-between">
             <h2 className="font-display text-lg font-bold text-[#173f31]">
-              {mode === "signin" ? "Welcome back" : "Create account"}
+              {mode === "signin"
+                ? "Welcome back"
+                : mode === "signup"
+                  ? "Create account"
+                  : "Reset password"}
             </h2>
             <button
               type="button"
@@ -139,16 +156,18 @@ export function AuthBar() {
               onChange={(e) => setEmail(e.target.value)}
               className="w-full rounded-xl border border-[#d9cfbe] bg-white px-3 py-2 text-xs text-[#173f31] outline-none focus:border-[#1d6048]"
             />
-            <input
-              type="password"
-              required
-              minLength={6}
-              autoComplete={mode === "signin" ? "current-password" : "new-password"}
-              placeholder="Password (min 6 chars)"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-xl border border-[#d9cfbe] bg-white px-3 py-2 text-xs text-[#173f31] outline-none focus:border-[#1d6048]"
-            />
+            {mode !== "forgot" && (
+              <input
+                type="password"
+                required
+                minLength={6}
+                autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                placeholder="Password (min 6 chars)"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full rounded-xl border border-[#d9cfbe] bg-white px-3 py-2 text-xs text-[#173f31] outline-none focus:border-[#1d6048]"
+              />
+            )}
 
             {message && (
               <p
@@ -168,20 +187,40 @@ export function AuthBar() {
               disabled={busy}
               className="w-full rounded-xl bg-[#b3212d] py-2 text-xs font-extrabold text-white transition hover:bg-[#9e1924] disabled:opacity-50"
             >
-              {busy ? "Working..." : mode === "signin" ? "Sign in" : "Create account"}
+              {busy
+                ? "Working..."
+                : mode === "signin"
+                  ? "Sign in"
+                  : mode === "signup"
+                    ? "Create account"
+                    : "Send reset link"}
             </button>
           </form>
 
-          <button
-            type="button"
-            onClick={() => {
-              setMessage(null);
-              setMode((m) => (m === "signin" ? "signup" : "signin"));
-            }}
-            className="mt-3 w-full text-center text-[11px] font-semibold text-[#5b6b60] hover:text-[#173f31]"
-          >
-            {mode === "signin" ? "Need an account? Sign up" : "Already have an account? Sign in"}
-          </button>
+          <div className="mt-3 flex flex-col gap-1.5 text-center text-[11px] font-semibold text-[#5b6b60]">
+            {mode === "signin" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMessage(null);
+                  setMode("forgot");
+                }}
+                className="hover:text-[#173f31]"
+              >
+                Forgot password?
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setMessage(null);
+                setMode((m) => (m === "signin" ? "signup" : "signin"));
+              }}
+              className="hover:text-[#173f31]"
+            >
+              {mode === "signin" ? "Need an account? Sign up" : "Already have an account? Sign in"}
+            </button>
+          </div>
         </div>
       )}
     </div>

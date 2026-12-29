@@ -13,6 +13,7 @@ import {
   saveStripJpeg,
   saveStripPdf,
 } from "@/lib/strip";
+import { ACTIVE_THEME } from "@/lib/theme";
 
 type Mode = "solo" | "duo" | "group";
 
@@ -246,7 +247,7 @@ export default function Home() {
         <div className="flex items-center gap-3">
           <div className="hidden items-center gap-2 rounded-full border border-[#d9cfbe] bg-white/55 px-4 py-2 text-xs font-bold uppercase tracking-[0.13em] text-[#5f705f] sm:flex">
             <span className="h-2 w-2 rounded-full bg-[#b3212d]" />
-            Holiday booth open
+            {ACTIVE_THEME.statusPill}
           </div>
           <AuthBar />
         </div>
@@ -256,12 +257,12 @@ export default function Home() {
         <div className="mx-auto w-full max-w-xl lg:mx-0">
           <p className="mb-4 flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.22em] text-[#b3212d]">
             <span className="h-px w-7 bg-[#b3212d]" />
-            Season&apos;s greetings
+            {ACTIVE_THEME.eyebrow}
           </p>
           <h1 className="font-display max-w-[620px] text-[clamp(3rem,6.2vw,6.3rem)] font-semibold leading-[0.88] tracking-[-0.055em]">
-            Make it a
+            {ACTIVE_THEME.headlineStart}
             <span className="relative ml-[0.18em] inline-block italic text-[#b3212d]">
-              merry
+              {ACTIVE_THEME.headlineAccent}
               <svg
                 className="absolute -bottom-3 left-0 w-full text-[#d4a940]"
                 fill="none"
@@ -276,11 +277,10 @@ export default function Home() {
               </svg>
             </span>
             <br />
-            memory.
+            {ACTIVE_THEME.headlineEnd}
           </h1>
           <p className="mt-7 max-w-md text-[15px] leading-7 text-[#5b6b60] sm:text-base">
-            Gather your favourite people, strike a festive pose, and take home a little holiday
-            magic.
+            {ACTIVE_THEME.description}
           </p>
 
           <div className="mt-8">
@@ -670,7 +670,7 @@ export default function Home() {
           </div>
           <div className="absolute -bottom-5 -right-3 flex rotate-3 items-center gap-2 rounded-lg bg-[#f0ca61] px-4 py-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#49390f] shadow-md sm:-bottom-6 sm:right-8">
             <Snowflake className="h-4 w-4" />
-            Merry &amp; bright
+            {ACTIVE_THEME.sticker}
           </div>
         </div>
       </section>

@@ -22,11 +22,41 @@ interface Tile {
   track: MediaStreamTrack | null;
 }
 
+const BACKDROPS = [
+  { id: "none", label: "None", css: "none", canvasA: "#173f31", canvasB: "#173f31" },
+  {
+    id: "snowy",
+    label: "Snowy",
+    css: "linear-gradient(145deg, #d9e6dc 0%, #f1eadc 60%, #e8d9c7 100%)",
+    canvasA: "#d9e6dc",
+    canvasB: "#e8d9c7",
+  },
+  {
+    id: "hearth",
+    label: "Hearth",
+    css: "linear-gradient(145deg, #6e1f27 0%, #a0322b 55%, #d4a940 100%)",
+    canvasA: "#6e1f27",
+    canvasB: "#d4a940",
+  },
+  {
+    id: "starry",
+    label: "Starry",
+    css: "linear-gradient(160deg, #0d2233 0%, #173f31 60%, #244b3e 100%)",
+    canvasA: "#0d2233",
+    canvasB: "#244b3e",
+  },
+] as const;
+
+type BackdropId = (typeof BACKDROPS)[number]["id"];
+
 type SyncMessage =
   | { type: "filter"; filterIndex: number }
   | { type: "design"; designId: StripDesignId }
   | { type: "activeShot"; slot: number }
   | { type: "timer"; enabled: boolean }
+  | { type: "hostLock"; locked: boolean }
+  | { type: "backdrop"; id: BackdropId }
+  | { type: "syncRequest" }
   | { type: "countdown"; value: number | null }
   | { type: "clear"; slot: number }
   | { type: "reset" }
@@ -59,9 +89,36 @@ export default function BoothRoomPage() {
   const [exporting, setExporting] = useState(false);
   const [isFlashing, setIsFlashing] = useState(false);
   const [timerEnabled, setTimerEnabled] = useState(false);
+  const [hostLock, setHostLock] = useState(false);
+  const [backdropId, setBackdropId] = useState<BackdropId>("none");
   const [countdown, setCountdown] = useState<number | null>(null);
   const [previewSlot, setPreviewSlot] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ kind: "error" | "info"; text: string } | null>(null);
+
+  const controlsLocked = hostLock && !isHost;
+  const activeBackdrop = BACKDROPS.find((b) => b.id === backdropId) ?? BACKDROPS[0];
+
+  // Keep latest state accessible inside LiveKit DataReceived listener for late-joiner sync.
+  const latestStateRef = useRef({
+    photos,
+    activeShot,
+    filterIndex,
+    designId,
+    timerEnabled,
+    hostLock,
+    backdropId,
+  });
+  useEffect(() => {
+    latestStateRef.current = {
+      photos,
+      activeShot,
+      filterIndex,
+      designId,
+      timerEnabled,
+      hostLock,
+      backdropId,
+    };
+  }, [photos, activeShot, filterIndex, designId, timerEnabled, hostLock, backdropId]);
 
   const roomRef = useRef<Room | null>(null);
   const videoElsRef = useRef<Map<string, HTMLVideoElement>>(new Map());
@@ -84,29 +141,60 @@ export default function BoothRoomPage() {
     window.setTimeout(() => setIsFlashing(false), 180);
   }
 
+  function sendChunkedShot(slot: number, dataUrl: string, nextActiveShot: number) {
+    const shotId = crypto.randomUUID().slice(0, 8);
+    const total = Math.ceil(dataUrl.length / CHUNK_SIZE);
+    broadcast({ type: "shotStart", id: shotId, slot, nextActiveShot, total });
+    for (let index = 0; index < total; index++) {
+      broadcast({
+        type: "shotChunk",
+        id: shotId,
+        index,
+        data: dataUrl.slice(index * CHUNK_SIZE, (index + 1) * CHUNK_SIZE),
+      });
+    }
+  }
+
   function selectFilter(index: number) {
+    if (controlsLocked) return;
     setFilterIndex(index);
     broadcast({ type: "filter", filterIndex: index });
   }
 
   function selectDesign(id: StripDesignId) {
+    if (controlsLocked) return;
     setDesignId(id);
     broadcast({ type: "design", designId: id });
+  }
+
+  function selectBackdrop(id: BackdropId) {
+    if (controlsLocked) return;
+    setBackdropId(id);
+    broadcast({ type: "backdrop", id });
+  }
+
+  function toggleHostLock() {
+    if (!isHost) return;
+    const next = !hostLock;
+    setHostLock(next);
+    broadcast({ type: "hostLock", locked: next });
   }
 
   function selectShot(slot: number) {
     setActiveShot(slot);
     setPreviewSlot(photos[slot] ? (previewSlot === slot ? null : slot) : null);
-    broadcast({ type: "activeShot", slot });
+    if (!controlsLocked) broadcast({ type: "activeShot", slot });
   }
 
   function toggleTimer() {
+    if (controlsLocked) return;
     const next = !timerEnabled;
     setTimerEnabled(next);
     broadcast({ type: "timer", enabled: next });
   }
 
   function clearShot(slot: number) {
+    if (controlsLocked) return;
     setPhotos((prev) => {
       const next = [...prev];
       next[slot] = null;
@@ -118,6 +206,7 @@ export default function BoothRoomPage() {
   }
 
   function resetAll() {
+    if (controlsLocked) return;
     setPhotos([null, null, null, null]);
     setActiveShot(0);
     setPreviewSlot(null);
@@ -211,6 +300,22 @@ export default function BoothRoomPage() {
             setActiveShot(msg.slot);
           } else if (msg.type === "timer" && typeof msg.enabled === "boolean") {
             setTimerEnabled(msg.enabled);
+          } else if (msg.type === "hostLock" && typeof msg.locked === "boolean") {
+            setHostLock(msg.locked);
+          } else if (msg.type === "backdrop" && msg.id) {
+            setBackdropId(msg.id);
+          } else if (msg.type === "syncRequest" && isHost) {
+            // Reply with full current booth state for late-joining guests.
+            const state = latestStateRef.current;
+            broadcast({ type: "filter", filterIndex: state.filterIndex });
+            broadcast({ type: "design", designId: state.designId });
+            broadcast({ type: "timer", enabled: state.timerEnabled });
+            broadcast({ type: "hostLock", locked: state.hostLock });
+            broadcast({ type: "backdrop", id: state.backdropId });
+            broadcast({ type: "activeShot", slot: state.activeShot });
+            state.photos.forEach((dataUrl, slot) => {
+              if (dataUrl) sendChunkedShot(slot, dataUrl, state.activeShot);
+            });
           } else if (msg.type === "countdown") {
             setCountdown(msg.value);
           } else if (msg.type === "clear" && typeof msg.slot === "number") {
@@ -297,6 +402,9 @@ export default function BoothRoomPage() {
         return Array.from(merged.values());
       });
       setConnected(true);
+      if (!isHost) {
+        broadcast({ type: "syncRequest" });
+      }
       setFeedback({
         kind: "info",
         text: isHost
@@ -384,21 +492,37 @@ export default function BoothRoomPage() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    ctx.fillStyle = "#173f31";
+    if (activeBackdrop.id !== "none") {
+      const grad = ctx.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, activeBackdrop.canvasA);
+      grad.addColorStop(1, activeBackdrop.canvasB);
+      ctx.fillStyle = grad;
+    } else {
+      ctx.fillStyle = "#173f31";
+    }
     ctx.fillRect(0, 0, W, H);
 
     const cols = activeVideos.length;
-    const cellW = W / cols;
+    const pad = activeBackdrop.id !== "none" ? 20 : 0;
+    const cellW = (W - pad * (cols + 1)) / cols;
+    const cellH = H - pad * 2;
 
     activeVideos.forEach(({ tile, el }, i) => {
-      const crop = coverCropRect(el.videoWidth, el.videoHeight, cellW, H);
+      const x = pad + i * (cellW + pad);
+      const y = pad;
+      const crop = coverCropRect(el.videoWidth, el.videoHeight, cellW, cellH);
       ctx.save();
+      if (pad > 0) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, cellW, cellH, 18);
+        ctx.clip();
+      }
       if (tile.isLocal) {
-        ctx.translate(i * cellW + cellW, 0);
+        ctx.translate(x + cellW, y);
         ctx.scale(-1, 1);
-        ctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, cellW, H);
+        ctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, cellW, cellH);
       } else {
-        ctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, i * cellW, 0, cellW, H);
+        ctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, x, y, cellW, cellH);
       }
       ctx.restore();
     });
@@ -414,19 +538,7 @@ export default function BoothRoomPage() {
     setActiveShot(nextSlot);
     triggerFlash();
     setFeedback({ kind: "info", text: `Saved shared shot ${activeShot + 1}.` });
-
-    // Send captured shot in small reliable chunks (LiveKit packets are capped ~15 KiB).
-    const shotId = crypto.randomUUID().slice(0, 8);
-    const total = Math.ceil(dataUrl.length / CHUNK_SIZE);
-    broadcast({ type: "shotStart", id: shotId, slot: activeShot, nextActiveShot: nextSlot, total });
-    for (let index = 0; index < total; index++) {
-      broadcast({
-        type: "shotChunk",
-        id: shotId,
-        index,
-        data: dataUrl.slice(index * CHUNK_SIZE, (index + 1) * CHUNK_SIZE),
-      });
-    }
+    sendChunkedShot(activeShot, dataUrl, nextSlot);
   }
 
   async function runExport(action: "jpeg" | "pdf" | "print") {
@@ -555,13 +667,23 @@ export default function BoothRoomPage() {
                 </button>
               </div>
 
-              <div className="relative aspect-[4/3] overflow-hidden rounded-[18px] bg-[#102c23]">
+              <div
+                className="relative aspect-[4/3] overflow-hidden rounded-[18px] bg-[#102c23]"
+                style={
+                  activeBackdrop.id !== "none" ? { background: activeBackdrop.css } : undefined
+                }
+              >
                 <div
-                  className="grid h-full w-full"
+                  className={`grid h-full w-full ${activeBackdrop.id !== "none" ? "gap-3 p-3" : ""}`}
                   style={{ gridTemplateColumns: `repeat(${Math.max(tiles.length, 1)}, minmax(0, 1fr))` }}
                 >
                   {tiles.map((tile) => (
-                    <div key={tile.id} className="relative h-full w-full overflow-hidden">
+                    <div
+                      key={tile.id}
+                      className={`relative h-full w-full overflow-hidden ${
+                        activeBackdrop.id !== "none" ? "rounded-2xl ring-2 ring-white/45 shadow-lg" : ""
+                      }`}
+                    >
                       <video
                         autoPlay
                         muted={tile.isLocal}
@@ -637,7 +759,7 @@ export default function BoothRoomPage() {
                         </span>
                       )}
                     </button>
-                    {photo && (
+                    {photo && !controlsLocked && (
                       <button
                         type="button"
                         aria-label={`Clear shot ${index + 1}`}
@@ -683,7 +805,7 @@ export default function BoothRoomPage() {
                     3s timer
                   </button>
                 </div>
-                {completed > 0 && (
+                {completed > 0 && !controlsLocked && (
                   <button
                     type="button"
                     onClick={resetAll}
@@ -691,6 +813,50 @@ export default function BoothRoomPage() {
                   >
                     Start over
                   </button>
+                )}
+              </div>
+
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white/50">
+                    Backdrop
+                  </span>
+                  {BACKDROPS.map((bg) => (
+                    <button
+                      key={bg.id}
+                      type="button"
+                      disabled={controlsLocked}
+                      aria-pressed={bg.id === backdropId}
+                      onClick={() => selectBackdrop(bg.id)}
+                      className={`rounded-full border px-3 py-1 text-[11px] font-bold transition disabled:opacity-45 ${
+                        bg.id === backdropId
+                          ? "border-[#f0ca61] bg-[#f0ca61] text-[#173f31]"
+                          : "border-white/20 text-white/65 hover:text-white"
+                      }`}
+                    >
+                      {bg.label}
+                    </button>
+                  ))}
+                </div>
+                {isHost ? (
+                  <button
+                    type="button"
+                    aria-pressed={hostLock}
+                    onClick={toggleHostLock}
+                    className={`rounded-full border px-3 py-1 text-[11px] font-bold transition ${
+                      hostLock
+                        ? "border-[#b3212d] bg-[#b3212d] text-white"
+                        : "border-white/20 text-white/65 hover:text-white"
+                    }`}
+                  >
+                    {hostLock ? "Host locked" : "Host lock"}
+                  </button>
+                ) : (
+                  controlsLocked && (
+                    <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-[#f0ca61]">
+                      Host is controlling
+                    </span>
+                  )
                 )}
               </div>
 
@@ -709,14 +875,16 @@ export default function BoothRoomPage() {
 
               <button
                 type="button"
-                disabled={countdown !== null}
+                disabled={countdown !== null || controlsLocked}
                 onClick={handleShutter}
-                className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#b3212d] text-sm font-extrabold text-white transition hover:bg-[#9e1924] disabled:opacity-60"
+                className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#b3212d] text-sm font-extrabold text-white transition hover:bg-[#9e1924] disabled:opacity-55"
               >
                 <CameraIcon className="h-5 w-5" />
                 {countdown !== null
                   ? `Capturing in ${countdown}...`
-                  : `Take shared shot (${activeShot + 1}/4)`}
+                  : controlsLocked
+                    ? "Waiting for host shutter..."
+                    : `Take shared shot (${activeShot + 1}/4)`}
               </button>
 
               <div className="mt-4 flex flex-wrap items-center gap-1.5">
