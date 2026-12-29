@@ -4,14 +4,24 @@ import { AccessToken } from "livekit-server-sdk";
 const ROOM_CODE_PATTERN = /^[a-z0-9]{4,16}$/i;
 
 export async function POST(request: Request) {
-  const url = process.env.NEXT_PUBLIC_LIVEKIT_URL || process.env.LIVEKIT_URL;
-  const apiKey = process.env.LIVEKIT_API_KEY;
-  const apiSecret = process.env.LIVEKIT_API_SECRET;
+  const url = (process.env.NEXT_PUBLIC_LIVEKIT_URL || process.env.LIVEKIT_URL || "").trim();
+  const apiKey = (process.env.LIVEKIT_API_KEY || "").trim();
+  const apiSecret = (process.env.LIVEKIT_API_SECRET || "").trim();
 
   if (!url || !apiKey || !apiSecret) {
     return NextResponse.json(
       { error: "LiveKit is not configured yet. Add LiveKit keys to .env.local." },
       { status: 503 }
+    );
+  }
+
+  if (apiSecret.includes("•") || /[^\x20-\x7E]/.test(apiSecret)) {
+    return NextResponse.json(
+      {
+        error:
+          "LIVEKIT_API_SECRET contains masked dots instead of the real secret. Generate a new key in LiveKit Cloud and copy the secret value.",
+      },
+      { status: 500 }
     );
   }
 

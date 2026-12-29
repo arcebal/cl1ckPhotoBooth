@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Room, RoomEvent, Track, type RemoteTrack, type RemoteParticipant } from "livekit-client";
 import { CameraIcon, Snowflake } from "@/components/icons";
@@ -24,7 +24,14 @@ interface Tile {
 
 export default function BoothRoomPage() {
   const params = useParams<{ code: string }>();
+  const searchParams = useSearchParams();
   const roomCode = String(params?.code ?? "").toLowerCase();
+  const isHost = searchParams.get("host") === "1";
+  const [inviteUrl, setInviteUrl] = useState(`/booth/${roomCode}`);
+
+  useEffect(() => {
+    setInviteUrl(`${window.location.origin}/booth/${roomCode}`);
+  }, [roomCode]);
 
   const [displayName, setDisplayName] = useState("");
   const [joining, setJoining] = useState(false);
@@ -127,13 +134,18 @@ export default function BoothRoomPage() {
       setTiles([
         {
           id: "local",
-          label: displayName.trim() || "You",
+          label: `${displayName.trim() || "You"}${isHost ? " (Host)" : ""}`,
           isLocal: true,
           track: localTrack,
         },
       ]);
       setConnected(true);
-      setFeedback({ kind: "info", text: "Connected! Share this page link so others can join." });
+      setFeedback({
+        kind: "info",
+        text: isHost
+          ? "Booth started! Share the invite link so your partner or friends can join."
+          : "You joined the live booth!",
+      });
     } catch (err) {
       roomRef.current?.disconnect();
       roomRef.current = null;
@@ -156,10 +168,10 @@ export default function BoothRoomPage() {
 
   async function copyLink() {
     try {
-      await navigator.clipboard.writeText(window.location.href);
-      setFeedback({ kind: "info", text: "Live booth link copied!" });
+      await navigator.clipboard.writeText(`${window.location.origin}/booth/${roomCode}`);
+      setFeedback({ kind: "info", text: "Invite link copied — send it to your partner or friends!" });
     } catch {
-      setFeedback({ kind: "error", text: "Could not copy link. Copy the address bar instead." });
+      setFeedback({ kind: "error", text: "Could not copy link. Copy the address bar without ?host=1." });
     }
   }
 
@@ -253,7 +265,7 @@ export default function BoothRoomPage() {
         </Link>
         <div className="flex items-center gap-2">
           <span className="rounded-full border border-[#d9cfbe] bg-white/60 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[#5f705f]">
-            Room {roomCode}
+            Code: {roomCode}
           </span>
           <button
             type="button"
@@ -268,30 +280,49 @@ export default function BoothRoomPage() {
       <section className="relative z-10 mx-auto w-full max-w-[1000px] px-5 pb-14 sm:px-9">
         <div className="overflow-hidden rounded-[28px] bg-[#183d31] p-4 shadow-[0_30px_80px_rgba(58,60,42,.18)] sm:p-6">
           {!connected ? (
-            <form onSubmit={joinRoom} className="mx-auto max-w-md py-10 text-center text-white">
-              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#f0ca61]">
-                Live duo &amp; group booth
+            <form onSubmit={joinRoom} className="mx-auto max-w-md py-8 text-center text-white">
+              <span className="inline-block rounded-full bg-[#f0ca61]/20 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#f0ca61]">
+                {isHost ? "You're the host" : "Invited guest"}
+              </span>
+              <h1 className="font-display mt-3 text-3xl font-bold">
+                {isHost ? "Your live booth is ready" : "You're invited to cl1ck"}
+              </h1>
+              <p className="mt-2 text-xs leading-5 text-white/75">
+                {isHost
+                  ? "Send this invite link to your partner or friends so they join as guests, then enter your name and start the booth."
+                  : "Enter your name below to join the host's live photo booth. Everyone in the room appears together in every shot."}
               </p>
-              <h1 className="font-display mt-2 text-3xl font-bold">Ready to join?</h1>
-              <p className="mt-2 text-xs text-white/70">
-                Enter your name to step into the shared frame. Everyone in the room appears together
-                in every shot.
-              </p>
+
+              {isHost && (
+                <div className="mt-5 flex items-center gap-2 rounded-xl border border-white/15 bg-[#102c23] p-2 text-left">
+                  <span className="min-w-0 flex-1 truncate px-2 text-[11px] font-medium text-white/80">
+                    {inviteUrl}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={copyLink}
+                    className="shrink-0 rounded-lg bg-[#f0ca61] px-3 py-1.5 text-[11px] font-extrabold text-[#173f31] transition hover:bg-[#f5d87e]"
+                  >
+                    Copy
+                  </button>
+                </div>
+              )}
+
               <input
                 type="text"
                 required
                 maxLength={32}
-                placeholder="Your name"
+                placeholder={isHost ? "Your name (host)" : "Your name"}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                className="mt-6 w-full rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/45 outline-none focus:border-[#f0ca61]"
+                className="mt-4 w-full rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/45 outline-none focus:border-[#f0ca61]"
               />
               <button
                 type="submit"
                 disabled={joining}
-                className="mt-4 w-full rounded-xl bg-[#b3212d] py-3 text-sm font-extrabold text-white transition hover:bg-[#9e1924] disabled:opacity-50"
+                className="mt-3 w-full rounded-xl bg-[#b3212d] py-3 text-sm font-extrabold text-white transition hover:bg-[#9e1924] disabled:opacity-50"
               >
-                {joining ? "Connecting..." : "Join live booth"}
+                {joining ? "Connecting..." : isHost ? "Start booth" : "Join booth"}
               </button>
               <div className="mt-3 min-h-[36px]">
                 {feedback && (

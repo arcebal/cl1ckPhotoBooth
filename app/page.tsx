@@ -312,7 +312,7 @@ export default function Home() {
                     type="button"
                     onClick={() => {
                       const code = crypto.randomUUID().replace(/-/g, "").slice(0, 8);
-                      router.push(`/booth/${code}`);
+                      router.push(`/booth/${code}?host=1`);
                     }}
                     className="shrink-0 rounded-xl bg-[#1d6048] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#174f39] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1d6048]"
                   >
