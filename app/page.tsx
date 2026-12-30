@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AuthBar } from "@/components/auth-bar";
+import { Cl1ckLogo } from "@/components/cl1ck-logo";
 import { PeopleIcon } from "@/components/icons";
 import { BentoActions } from "@/components/landing-actions";
 import { getActiveTheme } from "@/lib/theme-server";
@@ -38,11 +39,7 @@ export default async function LandingPage() {
 
       <header className="relative z-40 mx-auto flex w-full max-w-[1280px] items-center justify-between px-5 pb-4 pt-7 sm:px-9">
         <Link href="/" className="flex items-center">
-          <img
-            src="/cl1ck-logo.png"
-            alt="cl1ck"
-            className={`h-9 w-auto object-contain sm:h-11 ${theme.isDark ? "brightness-0 invert" : ""}`}
-          />
+          <Cl1ckLogo className="h-10 sm:h-11" />
         </Link>
         <div className="flex items-center gap-3">
           <div

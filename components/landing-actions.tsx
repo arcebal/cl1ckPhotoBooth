@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { Cl1ckLogo } from "@/components/cl1ck-logo";
 import { CameraIcon, PeopleIcon, Snowflake } from "@/components/icons";
 
 function newRoomCode(): string {
@@ -158,11 +159,7 @@ export function BentoActions() {
                   ×
                 </button>
 
-                <img
-                  src="/cl1ck-logo.png"
-                  alt="cl1ck"
-                  className="h-9 w-auto self-start object-contain"
-                />
+                <Cl1ckLogo onLight className="h-9 self-start" />
 
                 <h2 className="font-display mt-4 text-2xl font-bold text-[var(--t-dark)]">
                   {selectedMode

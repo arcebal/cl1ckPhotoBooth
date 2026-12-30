@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AuthBar } from "@/components/auth-bar";
+import { Cl1ckLogo } from "@/components/cl1ck-logo";
 import { Snowflake } from "@/components/icons";
 import { supabaseClient } from "@/lib/supabase/client";
 
@@ -171,11 +172,7 @@ export default function MyStripsPage() {
 
       <header className="relative z-40 mx-auto flex w-full max-w-[1200px] items-center justify-between px-5 pb-5 pt-7 sm:px-9">
         <Link href="/" className="flex items-center">
-          <img
-            src="/cl1ck-logo.png"
-            alt="cl1ck"
-            className="h-9 w-auto object-contain sm:h-11"
-          />
+          <Cl1ckLogo className="h-10 sm:h-11" />
         </Link>
         <AuthBar />
       </header>
@@ -189,7 +186,7 @@ export default function MyStripsPage() {
             <h1 className="font-display mt-1 text-4xl font-semibold tracking-[-0.04em]">
               My saved strips
             </h1>
-            <p className="mt-1 text-sm text-[#5b6b60]">
+            <p className="mt-1 text-sm text-[var(--t-muted)]">
               Saved strips are kept for 30 days. Download your favourites first.
             </p>
           </div>
@@ -215,20 +212,24 @@ export default function MyStripsPage() {
         )}
 
         {loading ? (
-          <div className="rounded-2xl border border-[var(--t-card-border)] bg-white/60 p-10 text-center text-sm text-[#5b6b60]">
+          <div className="rounded-2xl border border-[var(--t-card-border)] bg-[var(--t-card)] p-10 text-center text-sm text-[var(--t-muted)]">
             Loading your strips...
           </div>
         ) : !signedIn ? (
-          <div className="rounded-2xl border border-[var(--t-card-border)] bg-white/70 p-10 text-center">
-            <p className="font-display text-2xl font-bold">Sign in to view your strips</p>
-            <p className="mt-2 text-sm text-[#5b6b60]">
+          <div className="rounded-2xl border border-[var(--t-card-border)] bg-[var(--t-card)] p-10 text-center">
+            <p className="font-display text-2xl font-bold text-[var(--t-text)]">
+              Sign in to view your strips
+            </p>
+            <p className="mt-2 text-sm text-[var(--t-muted)]">
               Use the Sign in button in the top-right corner to access your saved cloud strips.
             </p>
           </div>
         ) : items.length === 0 ? (
-          <div className="rounded-2xl border border-[var(--t-card-border)] bg-white/70 p-10 text-center">
-            <p className="font-display text-2xl font-bold">No saved strips yet</p>
-            <p className="mt-2 text-sm text-[#5b6b60]">
+          <div className="rounded-2xl border border-[var(--t-card-border)] bg-[var(--t-card)] p-10 text-center">
+            <p className="font-display text-2xl font-bold text-[var(--t-text)]">
+              No saved strips yet
+            </p>
+            <p className="mt-2 text-sm text-[var(--t-muted)]">
               Take 4 shots in the booth and click <strong>Save to cloud</strong> to keep them here.
             </p>
             <Link
@@ -246,7 +247,7 @@ export default function MyStripsPage() {
               return (
                 <article
                   key={item.sessionId}
-                  className="overflow-hidden rounded-2xl border border-[var(--t-card-border)] bg-[#fffdf8] shadow-sm"
+                  className="overflow-hidden rounded-2xl border border-[var(--t-card-border)] bg-[var(--t-card)] shadow-sm"
                 >
                   <div className="aspect-[16/9] bg-[#e9e1d2]">
                     {item.signedUrl ? (
@@ -263,10 +264,10 @@ export default function MyStripsPage() {
                   </div>
                   <div className="flex items-center justify-between gap-2 p-4">
                     <div>
-                      <p className="text-xs font-extrabold capitalize text-[var(--t-dark)]">
+                      <p className="text-xs font-extrabold capitalize text-[var(--t-text)]">
                         {item.mode} · {item.designId}
                       </p>
-                      <p className="text-[11px] text-[#69756c]">
+                      <p className="text-[11px] text-[var(--t-muted)]">
                         {new Date(item.createdAt).toLocaleDateString()} · {daysLeft}d left
                       </p>
                     </div>

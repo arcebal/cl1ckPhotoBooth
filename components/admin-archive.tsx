@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AuthBar } from "@/components/auth-bar";
+import { Cl1ckLogo } from "@/components/cl1ck-logo";
 import { Snowflake } from "@/components/icons";
 import { EVENT_THEMES, type EventThemeId } from "@/lib/theme";
 
@@ -212,11 +213,7 @@ export function AdminArchive() {
 
       <header className="relative z-40 mx-auto flex w-full max-w-[1200px] items-center justify-between px-5 pb-5 pt-7 sm:px-9">
         <Link href="/" className="flex items-center">
-          <img
-            src="/cl1ck-logo.png"
-            alt="cl1ck"
-            className="h-9 w-auto object-contain sm:h-11"
-          />
+          <Cl1ckLogo className="h-10 sm:h-11" />
         </Link>
         <AuthBar />
       </header>
@@ -230,7 +227,7 @@ export function AdminArchive() {
             <h1 className="font-display mt-1 text-4xl font-semibold tracking-[-0.04em]">
               Admin archive
             </h1>
-            <p className="mt-1 text-sm text-[#5b6b60]">
+            <p className="mt-1 text-sm text-[var(--t-muted)]">
               Export saved strips to a single PDF archive before deleting them from Supabase Storage.
             </p>
           </div>
@@ -239,7 +236,7 @@ export function AdminArchive() {
               type="button"
               disabled={sessions.length === 0 || busy}
               onClick={toggleAll}
-              className="rounded-xl border border-[var(--t-card-border)] bg-white/70 px-3.5 py-2 text-xs font-bold text-[var(--t-dark)] disabled:opacity-40"
+              className="rounded-xl border border-[var(--t-card-border)] bg-[var(--t-card)] px-3.5 py-2 text-xs font-bold text-[var(--t-text)] disabled:opacity-40"
             >
               {selected.size === sessions.length && sessions.length > 0 ? "Clear selection" : "Select all"}
             </button>
@@ -278,11 +275,11 @@ export function AdminArchive() {
         )}
 
         {/* Event Theme Manager */}
-        <div className="mb-6 rounded-2xl border border-[var(--t-card-border)] bg-[#fffdf8] p-5 shadow-sm">
+        <div className="mb-6 rounded-2xl border border-[var(--t-card-border)] bg-[var(--t-card)] p-5 shadow-sm">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="font-display text-xl font-bold text-[var(--t-dark)]">Event theme</h2>
-              <p className="text-xs text-[#5b6b60]">
+              <h2 className="font-display text-xl font-bold text-[var(--t-text)]">Event theme</h2>
+              <p className="text-xs text-[var(--t-muted)]">
                 Switch the active holiday/event theme displayed on the landing page.
               </p>
             </div>
@@ -331,11 +328,11 @@ export function AdminArchive() {
         </div>
 
         {loading ? (
-          <div className="rounded-2xl border border-[var(--t-card-border)] bg-white/60 p-10 text-center text-sm text-[#5b6b60]">
+          <div className="rounded-2xl border border-[var(--t-card-border)] bg-[var(--t-card)] p-10 text-center text-sm text-[var(--t-muted)]">
             Loading sessions...
           </div>
         ) : sessions.length === 0 ? (
-          <div className="rounded-2xl border border-[var(--t-card-border)] bg-white/70 p-10 text-center text-sm text-[#5b6b60]">
+          <div className="rounded-2xl border border-[var(--t-card-border)] bg-[var(--t-card)] p-10 text-center text-sm text-[var(--t-muted)]">
             No sessions saved yet.
           </div>
         ) : (
@@ -345,7 +342,7 @@ export function AdminArchive() {
               return (
                 <label
                   key={item.sessionId}
-                  className={`block cursor-pointer overflow-hidden rounded-2xl border-2 bg-[#fffdf8] transition ${
+                  className={`block cursor-pointer overflow-hidden rounded-2xl border-2 bg-[var(--t-card)] transition ${
                     checked ? "border-[var(--t-secondary)] shadow-md" : "border-[var(--t-card-border)]"
                   }`}
                 >

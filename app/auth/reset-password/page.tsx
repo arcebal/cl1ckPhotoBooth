@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Cl1ckLogo } from "@/components/cl1ck-logo";
 import { Snowflake } from "@/components/icons";
 import { supabaseClient } from "@/lib/supabase/client";
 
@@ -49,11 +50,7 @@ export default function ResetPasswordPage() {
 
       <div className="relative z-10 w-full max-w-sm rounded-3xl border border-[var(--t-card-border)] bg-[#fffdf8] p-6 shadow-[0_24px_60px_rgba(58,60,42,.15)]">
         <Link href="/" className="mb-4 flex items-center">
-          <img
-            src="/cl1ck-logo.png"
-            alt="cl1ck"
-            className="h-9 w-auto object-contain"
-          />
+          <Cl1ckLogo onLight className="h-9" />
         </Link>
 
         {done ? (

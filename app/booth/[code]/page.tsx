@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Room, RoomEvent, Track, type RemoteTrack, type RemoteParticipant } from "livekit-client";
 import { AuthBar } from "@/components/auth-bar";
+import { Cl1ckLogo } from "@/components/cl1ck-logo";
 import { CameraIcon, Snowflake } from "@/components/icons";
 import { useToast } from "@/components/toast";
 import { saveSessionToCloud } from "@/lib/supabase/sessions";
@@ -689,14 +690,10 @@ export default function BoothRoomPage() {
 
       <header className="relative z-40 mx-auto flex w-full max-w-[1160px] items-center justify-between px-5 pb-5 pt-7 sm:px-9">
         <Link href="/" className="flex items-center">
-          <img
-            src="/cl1ck-logo.png"
-            alt="cl1ck"
-            className="h-9 w-auto object-contain sm:h-11"
-          />
+          <Cl1ckLogo className="h-10 sm:h-11" />
         </Link>
         <div className="flex items-center gap-2">
-          <span className="max-w-[130px] truncate rounded-full border border-[var(--t-card-border)] bg-white/60 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[#5f705f] sm:max-w-none">
+          <span className="max-w-[130px] truncate rounded-full border border-[var(--t-card-border)] bg-[var(--t-card)] px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--t-muted)] sm:max-w-none">
             Code: {roomCode}
           </span>
           <button

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { User } from "@supabase/supabase-js";
+import { Cl1ckLogo } from "@/components/cl1ck-logo";
 import { Snowflake } from "@/components/icons";
 import { supabaseClient } from "@/lib/supabase/client";
 
@@ -145,17 +146,17 @@ export function AuthBar() {
       <div className="flex items-center gap-2">
         <Link
           href="/my-strips"
-          className="rounded-full border border-[var(--t-card-border)] bg-white/65 px-3.5 py-1.5 text-xs font-bold text-[var(--t-dark)] transition hover:border-[#aab5a8] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-secondary)]"
+          className="rounded-full border border-[var(--t-card-border)] bg-[var(--t-card)] px-3.5 py-1.5 text-xs font-bold text-[var(--t-text)] transition hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-secondary)]"
         >
           My strips
         </Link>
-        <span className="hidden max-w-[160px] truncate rounded-full border border-[var(--t-card-border)] bg-white/55 px-3 py-1.5 text-[11px] font-semibold text-[#324f40] sm:inline-block">
+        <span className="hidden max-w-[160px] truncate rounded-full border border-[var(--t-card-border)] bg-[var(--t-card)] px-3 py-1.5 text-[11px] font-semibold text-[var(--t-muted)] sm:inline-block">
           {user.email}
         </span>
         <button
           type="button"
           onClick={handleSignOut}
-          className="rounded-full border border-[var(--t-card-border)] bg-white/65 px-3.5 py-1.5 text-xs font-bold text-[var(--t-dark)] transition hover:border-[#aab5a8] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-secondary)]"
+          className="rounded-full border border-[var(--t-card-border)] bg-[var(--t-card)] px-3.5 py-1.5 text-xs font-bold text-[var(--t-text)] transition hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-secondary)]"
         >
           Sign out
         </button>
@@ -217,11 +218,7 @@ export function AuthBar() {
                 ×
               </button>
 
-              <img
-                src="/cl1ck-logo.png"
-                alt="cl1ck"
-                className="h-9 w-auto self-start object-contain"
-              />
+              <Cl1ckLogo onLight className="h-9 self-start" />
 
               {mode !== "forgot" && (
                 <div className="mt-5 grid grid-cols-2 rounded-full border border-[var(--t-card-border)] bg-[var(--t-bg)] p-1">
