@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AuthBar } from "@/components/auth-bar";
 import { Snowflake } from "@/components/icons";
+import { EVENT_THEMES, type EventThemeId } from "@/lib/theme";
 
 interface AdminSession {
   sessionId: string;
@@ -38,7 +39,44 @@ export function AdminArchive() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [activeTheme, setActiveTheme] = useState<EventThemeId>("christmas");
+  const [savingTheme, setSavingTheme] = useState(false);
   const [status, setStatus] = useState<{ kind: "error" | "info"; text: string } | null>(null);
+
+  async function loadTheme() {
+    try {
+      const res = await fetch("/api/admin/theme");
+      if (!res.ok) return;
+      const data = (await res.json()) as { activeTheme?: EventThemeId };
+      if (data.activeTheme) setActiveTheme(data.activeTheme);
+    } catch {
+      // Non-fatal; defaults to christmas.
+    }
+  }
+
+  async function changeTheme(themeId: EventThemeId) {
+    if (savingTheme || themeId === activeTheme) return;
+    setSavingTheme(true);
+    setStatus(null);
+    try {
+      const res = await fetch("/api/admin/theme", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ theme: themeId }),
+      });
+      const data = (await res.json()) as { activeTheme?: EventThemeId; error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Could not update theme.");
+      setActiveTheme(data.activeTheme ?? themeId);
+      setStatus({ kind: "info", text: `Live event theme switched to ${themeId}.` });
+    } catch (err) {
+      setStatus({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Could not update theme.",
+      });
+    } finally {
+      setSavingTheme(false);
+    }
+  }
 
   async function load() {
     setLoading(true);
@@ -62,7 +100,8 @@ export function AdminArchive() {
   }
 
   useEffect(() => {
-    load();
+    void load();
+    void loadTheme();
   }, []);
 
   function toggle(id: string) {
@@ -234,6 +273,59 @@ export function AdminArchive() {
             {status.text}
           </p>
         )}
+
+        {/* Event Theme Manager */}
+        <div className="mb-6 rounded-2xl border border-[#d9cfbe] bg-[#fffdf8] p-5 shadow-sm">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-xl font-bold text-[#173f31]">Event theme</h2>
+              <p className="text-xs text-[#5b6b60]">
+                Switch the active holiday/event theme displayed on the landing page.
+              </p>
+            </div>
+            <span className="rounded-full bg-[#f1dfb0] px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#6d4f10]">
+              Active: {activeTheme}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {(Object.values(EVENT_THEMES)).map((theme) => {
+              const selected = theme.id === activeTheme;
+              return (
+                <button
+                  key={theme.id}
+                  type="button"
+                  disabled={savingTheme}
+                  aria-pressed={selected}
+                  onClick={() => void changeTheme(theme.id)}
+                  className={`flex flex-col items-start rounded-xl border-2 p-3 text-left transition disabled:opacity-50 ${
+                    selected
+                      ? "border-[#1d6048] bg-[#f4faf6] shadow-sm"
+                      : "border-[#e2d8c8] bg-white hover:border-[#aab5a8]"
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className="h-3.5 w-3.5 rounded-full border border-black/10"
+                      style={{ backgroundColor: theme.primaryGreen }}
+                    />
+                    <span
+                      className="h-3.5 w-3.5 rounded-full border border-black/10"
+                      style={{ backgroundColor: theme.accentRed }}
+                    />
+                    <span
+                      className="h-3.5 w-3.5 rounded-full border border-black/10"
+                      style={{ backgroundColor: theme.accentGold }}
+                    />
+                  </div>
+                  <span className="mt-2 text-xs font-extrabold capitalize text-[#173f31]">
+                    {theme.id}
+                  </span>
+                  <span className="text-[10px] text-[#69756c]">{theme.statusPill}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         {loading ? (
           <div className="rounded-2xl border border-[#d9cfbe] bg-white/60 p-10 text-center text-sm text-[#5b6b60]">

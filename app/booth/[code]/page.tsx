@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Room, RoomEvent, Track, type RemoteTrack, type RemoteParticipant } from "livekit-client";
+import { AuthBar } from "@/components/auth-bar";
 import { CameraIcon, Snowflake } from "@/components/icons";
 import { useToast } from "@/components/toast";
+import { saveSessionToCloud } from "@/lib/supabase/sessions";
 import {
   FILTERS,
   STRIP_DESIGNS,
@@ -647,7 +649,7 @@ export default function BoothRoomPage() {
     sendChunkedShot(activeShot, dataUrl, nextSlot);
   }
 
-  async function runExport(action: "jpeg" | "pdf" | "print") {
+  async function runExport(action: "jpeg" | "pdf" | "print" | "cloud") {
     if (completed < 4 || exporting) return;
     setExporting(true);
     setFeedback(null);
@@ -656,6 +658,19 @@ export default function BoothRoomPage() {
         await saveStripJpeg(photos, activeFilter.css, designId);
       } else if (action === "pdf") {
         await saveStripPdf(photos, activeFilter.css, designId);
+      } else if (action === "cloud") {
+        const result = await saveSessionToCloud({
+          mode: roomMode === "Group" ? "group" : "duo",
+          filterId: activeFilter.id,
+          filterCss: activeFilter.css,
+          designId,
+          photos,
+        });
+        if (!result.ok) {
+          notify("error", result.error ?? "Sign in first to save your strip to the cloud.");
+        } else {
+          notify("success", "Saved to your account (My strips · 30 days).");
+        }
       } else {
         const res = await printStrip(photos, activeFilter.css, designId);
         if (!res.ok && res.error) notify("error", res.error);
@@ -691,6 +706,7 @@ export default function BoothRoomPage() {
           >
             Copy link
           </button>
+          <AuthBar />
         </div>
       </header>
 
@@ -1181,30 +1197,38 @@ export default function BoothRoomPage() {
                         <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white/55">
                           Export
                         </p>
-                        <div className="grid grid-cols-1 gap-2">
+                        <div className="grid grid-cols-2 gap-2">
                           <button
                             type="button"
                             disabled={exporting}
                             onClick={() => runExport("jpeg")}
-                            className="min-h-11 rounded-xl bg-[#1d6048] text-xs font-extrabold text-white transition hover:bg-[#174f39] disabled:opacity-50"
+                            className="min-h-11 rounded-xl bg-[#1d6048] px-3 text-xs font-extrabold text-white transition hover:bg-[#174f39] disabled:opacity-50"
                           >
-                            Save JPEG
+                            {exporting ? "Working..." : "Save JPEG"}
                           </button>
                           <button
                             type="button"
                             disabled={exporting}
                             onClick={() => runExport("pdf")}
-                            className="min-h-11 rounded-xl bg-[#b3212d] text-xs font-extrabold text-white transition hover:bg-[#9e1924] disabled:opacity-50"
+                            className="min-h-11 rounded-xl bg-[#b3212d] px-3 text-xs font-extrabold text-white transition hover:bg-[#9e1924] disabled:opacity-50"
                           >
-                            Save PDF
+                            {exporting ? "Working..." : "Save PDF"}
                           </button>
                           <button
                             type="button"
                             disabled={exporting}
                             onClick={() => runExport("print")}
-                            className="min-h-11 rounded-xl border border-white/25 text-xs font-extrabold text-white transition hover:bg-white/15 disabled:opacity-50"
+                            className="min-h-11 rounded-xl border border-white/25 px-3 text-xs font-extrabold text-white transition hover:bg-white/15 disabled:opacity-50"
                           >
                             Print
+                          </button>
+                          <button
+                            type="button"
+                            disabled={exporting}
+                            onClick={() => runExport("cloud")}
+                            className="min-h-11 rounded-xl border border-[#f0ca61]/60 bg-[#f0ca61]/15 px-3 text-xs font-extrabold text-[#f0ca61] transition hover:bg-[#f0ca61]/25 disabled:opacity-50"
+                          >
+                            {exporting ? "Working..." : "Save to cloud"}
                           </button>
                         </div>
                       </div>

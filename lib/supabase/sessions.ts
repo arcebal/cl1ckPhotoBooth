@@ -2,7 +2,11 @@ import { supabaseClient } from "@/lib/supabase/client";
 import { type StripDesignId, composeStrip } from "@/lib/strip";
 
 function dataUrlToBlob(dataUrl: string): Blob {
-  const [header, base64] = dataUrl.split(",");
+  const parts = dataUrl.split(",");
+  if (parts.length !== 2 || !parts[0].includes(";base64")) {
+    throw new Error("Invalid photo data.");
+  }
+  const [header, base64] = parts;
   const mimeMatch = header.match(/data:(.*?);base64/);
   const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
   const binary = atob(base64);
@@ -47,56 +51,75 @@ export async function saveSessionToCloud(options: {
   }
 
   const sessionId = session.id as string;
+  const uploadedPaths: string[] = [];
 
-  // Upload all captured raw photos.
-  for (let i = 0; i < options.photos.length; i++) {
-    const src = options.photos[i];
-    if (!src) continue;
-    const blob = dataUrlToBlob(src);
-    const path = `${userId}/${sessionId}/shot-${i + 1}.jpg`;
-    const { error: uploadError } = await client.storage
+  async function rollback() {
+    if (uploadedPaths.length > 0) {
+      await client!.storage.from("cl1ck-media").remove(uploadedPaths);
+    }
+    await client!.from("sessions").delete().eq("id", sessionId);
+  }
+
+  try {
+    // Upload all captured raw photos.
+    for (let i = 0; i < options.photos.length; i++) {
+      const src = options.photos[i];
+      if (!src) continue;
+      const blob = dataUrlToBlob(src);
+      const path = `${userId}/${sessionId}/shot-${i + 1}.jpg`;
+      const { error: uploadError } = await client.storage
+        .from("cl1ck-media")
+        .upload(path, blob, { contentType: blob.type, upsert: true });
+      if (uploadError) {
+        throw new Error(`Could not upload shot ${i + 1}: ${uploadError.message}`);
+      }
+      uploadedPaths.push(path);
+
+      const { error: photoRowError } = await client.from("photos").insert({
+        session_id: sessionId,
+        slot_index: i,
+        storage_path: path,
+        uploaded_by: userId,
+      });
+      if (photoRowError) {
+        throw new Error(photoRowError.message);
+      }
+    }
+
+    // Render and upload the finished strip JPEG.
+    const canvas = await composeStrip(options.photos, options.filterCss, options.designId);
+    const stripBlob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), "image/jpeg", 0.92)
+    );
+    if (!stripBlob) {
+      throw new Error("Could not render strip image.");
+    }
+
+    const stripPath = `${userId}/${sessionId}/strip.jpg`;
+    const { error: stripUploadError } = await client.storage
       .from("cl1ck-media")
-      .upload(path, blob, { contentType: blob.type, upsert: true });
-    if (uploadError) {
-      return { ok: false, error: `Could not upload shot ${i + 1}: ${uploadError.message}` };
+      .upload(stripPath, stripBlob, { contentType: "image/jpeg", upsert: true });
+    if (stripUploadError) {
+      throw new Error(`Could not upload strip: ${stripUploadError.message}`);
     }
-    const { error: photoRowError } = await client.from("photos").insert({
+    uploadedPaths.push(stripPath);
+
+    const { error: stripRowError } = await client.from("strips").insert({
       session_id: sessionId,
-      slot_index: i,
-      storage_path: path,
-      uploaded_by: userId,
+      owner_id: userId,
+      storage_path: stripPath,
+      design_id: options.designId,
     });
-    if (photoRowError) {
-      return { ok: false, error: photoRowError.message };
+    if (stripRowError) {
+      throw new Error(stripRowError.message);
     }
-  }
 
-  // Render and upload the finished strip JPEG.
-  const canvas = await composeStrip(options.photos, options.filterCss, options.designId);
-  const stripBlob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob((b) => resolve(b), "image/jpeg", 0.92)
-  );
-  if (!stripBlob) {
-    return { ok: false, error: "Could not render strip image." };
+    return { ok: true, sessionId };
+  } catch (err) {
+    await rollback();
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Could not save strip to cloud.",
+    };
   }
-
-  const stripPath = `${userId}/${sessionId}/strip.jpg`;
-  const { error: stripUploadError } = await client.storage
-    .from("cl1ck-media")
-    .upload(stripPath, stripBlob, { contentType: "image/jpeg", upsert: true });
-  if (stripUploadError) {
-    return { ok: false, error: `Could not upload strip: ${stripUploadError.message}` };
-  }
-
-  const { error: stripRowError } = await client.from("strips").insert({
-    session_id: sessionId,
-    owner_id: userId,
-    storage_path: stripPath,
-    design_id: options.designId,
-  });
-  if (stripRowError) {
-    return { ok: false, error: stripRowError.message };
-  }
-
-  return { ok: true, sessionId };
 }

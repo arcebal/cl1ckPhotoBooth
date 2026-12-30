@@ -124,15 +124,33 @@ export async function DELETE(request: Request) {
 
   for (const row of rows ?? []) {
     const folder = `${row.owner_id}/${row.id}`;
-    const { data: files } = await admin.storage.from("cl1ck-media").list(folder);
+    const { data: files, error: listError } = await admin.storage.from("cl1ck-media").list(folder);
+    if (listError) {
+      return NextResponse.json(
+        { error: `Storage list failed: ${listError.message}`, deletedSessions, deletedFiles },
+        { status: 500 }
+      );
+    }
     if (files && files.length > 0) {
       const paths = files.map((file) => `${folder}/${file.name}`);
       const { error: removeError } = await admin.storage.from("cl1ck-media").remove(paths);
-      if (!removeError) deletedFiles += paths.length;
+      if (removeError) {
+        return NextResponse.json(
+          { error: `Storage delete failed: ${removeError.message}`, deletedSessions, deletedFiles },
+          { status: 500 }
+        );
+      }
+      deletedFiles += paths.length;
     }
 
     const { error: delError } = await admin.from("sessions").delete().eq("id", row.id);
-    if (!delError) deletedSessions += 1;
+    if (delError) {
+      return NextResponse.json(
+        { error: `Database delete failed: ${delError.message}`, deletedSessions, deletedFiles },
+        { status: 500 }
+      );
+    }
+    deletedSessions += 1;
   }
 
   return NextResponse.json({ ok: true, deletedSessions, deletedFiles });

@@ -2,7 +2,9 @@ import Link from "next/link";
 import { AuthBar } from "@/components/auth-bar";
 import { PeopleIcon, Snowflake } from "@/components/icons";
 import { BentoActions } from "@/components/landing-actions";
-import { ACTIVE_THEME } from "@/lib/theme";
+import { getActiveTheme } from "@/lib/theme-server";
+
+export const dynamic = "force-dynamic";
 
 const SWATCHES = [
   { label: "Classic", bg: "#f6f0e5", bar: "#b3212d", dark: false },
@@ -10,9 +12,13 @@ const SWATCHES = [
   { label: "Evergreen", bg: "#173f31", bar: "#f0ca61", dark: true },
 ];
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  const theme = await getActiveTheme();
   return (
-    <main className="relative flex min-h-screen flex-col overflow-hidden bg-[#f6f0e5] text-[#173f31]">
+    <main
+      className="relative flex min-h-screen flex-col overflow-hidden text-[#173f31]"
+      style={{ backgroundColor: theme.bgCream }}
+    >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-2 bg-[repeating-linear-gradient(90deg,#b11f2a_0_46px,#f6f0e5_46px_58px,#1d6048_58px_104px,#f6f0e5_104px_116px)]" />
       <Snowflake className="pointer-events-none absolute -left-10 top-24 h-40 w-40 rotate-12 text-[#1d6048]/8" />
       <Snowflake className="pointer-events-none absolute -right-12 bottom-10 h-52 w-52 text-[#b11f2a]/7" />
@@ -27,8 +33,8 @@ export default function LandingPage() {
         </Link>
         <div className="flex items-center gap-3">
           <div className="hidden items-center gap-2 rounded-full border border-[#d9cfbe] bg-white/60 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.13em] text-[#5f705f] sm:flex">
-            <span className="h-2 w-2 rounded-full bg-[#b3212d]" />
-            {ACTIVE_THEME.statusPill}
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: theme.accentRed }} />
+            {theme.statusPill}
           </div>
           <AuthBar />
         </div>
@@ -38,16 +44,23 @@ export default function LandingPage() {
         <div className="grid w-full gap-4 lg:grid-cols-12 lg:grid-rows-[auto_auto_auto]">
           {/* Large Left Hero Welcome Tile */}
           <div className="flex flex-col justify-center rounded-[30px] border border-[#e2d8c8] bg-[#fffdf8] p-7 shadow-[0_20px_50px_rgba(58,60,42,.08)] sm:p-10 lg:col-span-6 lg:row-span-3">
-            <p className="mb-4 flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.2em] text-[#b3212d]">
-              <span className="h-px w-7 bg-[#b3212d]" />
-              {ACTIVE_THEME.eyebrow}
+            <p
+              className="mb-4 flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.2em]"
+              style={{ color: theme.accentRed }}
+            >
+              <span className="h-px w-7" style={{ backgroundColor: theme.accentRed }} />
+              {theme.eyebrow}
             </p>
             <h1 className="font-display text-[clamp(2.5rem,5vw,4.35rem)] font-semibold leading-[0.95] tracking-[-0.045em]">
-              Your holiday booth,{" "}
-              <span className="relative inline-block italic text-[#b3212d]">
-                one click
+              {theme.headlineStart}{" "}
+              <span
+                className="relative inline-block italic"
+                style={{ color: theme.accentRed }}
+              >
+                {theme.headlineAccent}
                 <svg
-                  className="absolute -bottom-2 left-0 w-full text-[#d4a940]"
+                  className="absolute -bottom-2 left-0 w-full"
+                  style={{ color: theme.accentGold }}
                   fill="none"
                   viewBox="0 0 185 14"
                 >
@@ -59,11 +72,10 @@ export default function LandingPage() {
                   />
                 </svg>
               </span>{" "}
-              away.
+              {theme.headlineEnd}
             </h1>
             <p className="mt-5 max-w-md text-[15px] leading-7 text-[#5b6b60]">
-              Take solo 4-cut strips or send a live link so couples and friends far away appear in
-              the same photo.
+              {theme.description}
             </p>
 
             <BentoActions />

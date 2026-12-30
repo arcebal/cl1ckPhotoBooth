@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AuthBar } from "@/components/auth-bar";
 import { Snowflake } from "@/components/icons";
 import { supabaseClient } from "@/lib/supabase/client";
@@ -22,14 +22,23 @@ function daysRemaining(expiresAt: string): number {
   return Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
 }
 
+function formatStripFile(createdAt: string): string {
+  const d = new Date(createdAt);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `cl1ck - ${yyyy}-${mm}-${dd}.jpg`;
+}
+
 export default function MyStripsPage() {
   const [loading, setLoading] = useState(true);
   const [signedIn, setSignedIn] = useState(false);
   const [items, setItems] = useState<SavedStripItem[]>([]);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ kind: "error" | "info"; text: string } | null>(null);
 
-  async function loadStrips() {
+  const loadStrips = useCallback(async () => {
     const client = supabaseClient();
     if (!client) {
       setLoading(false);
@@ -80,13 +89,47 @@ export default function MyStripsPage() {
 
     setItems(built);
     setLoading(false);
-  }
-
-  useEffect(() => {
-    loadStrips();
   }, []);
 
+  // Load strips on mount AND refresh automatically when signing in/out via AuthBar.
+  useEffect(() => {
+    void loadStrips();
+    const client = supabaseClient();
+    if (!client) return;
+    const { data: sub } = client.auth.onAuthStateChange(() => {
+      setLoading(true);
+      setFeedback(null);
+      void loadStrips();
+    });
+    return () => {
+      sub.subscription.unsubscribe();
+    };
+  }, [loadStrips]);
+
+  async function handleDownload(item: SavedStripItem) {
+    if (!item.signedUrl) return;
+    setFeedback(null);
+    try {
+      const res = await fetch(item.signedUrl);
+      if (!res.ok) throw new Error("Download failed.");
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = formatStripFile(item.createdAt);
+      a.click();
+      URL.revokeObjectURL(blobUrl);
+    } catch {
+      setFeedback({ kind: "error", text: "Could not download strip. Please try again." });
+    }
+  }
+
   async function handleDelete(item: SavedStripItem) {
+    if (confirmId !== item.sessionId) {
+      setConfirmId(item.sessionId);
+      return;
+    }
+
     const client = supabaseClient();
     if (!client || deletingId) return;
     setDeletingId(item.sessionId);
@@ -97,16 +140,19 @@ export default function MyStripsPage() {
       if (!userData.user) throw new Error("Please sign in again.");
 
       const folder = `${userData.user.id}/${item.sessionId}`;
-      const { data: files } = await client.storage.from("cl1ck-media").list(folder);
+      const { data: files, error: listError } = await client.storage.from("cl1ck-media").list(folder);
+      if (listError) throw new Error(`Storage error: ${listError.message}`);
       if (files && files.length > 0) {
         const paths = files.map((f) => `${folder}/${f.name}`);
-        await client.storage.from("cl1ck-media").remove(paths);
+        const { error: removeError } = await client.storage.from("cl1ck-media").remove(paths);
+        if (removeError) throw new Error(`Could not remove files: ${removeError.message}`);
       }
 
       const { error } = await client.from("sessions").delete().eq("id", item.sessionId);
       if (error) throw error;
 
       setItems((prev) => prev.filter((x) => x.sessionId !== item.sessionId));
+      setConfirmId(null);
       setFeedback({ kind: "info", text: "Strip deleted." });
     } catch (err) {
       setFeedback({
@@ -144,11 +190,11 @@ export default function MyStripsPage() {
               My saved strips
             </h1>
             <p className="mt-1 text-sm text-[#5b6b60]">
-              Saved strips are automatically removed after 30 days. Download your favourites first.
+              Saved strips are kept for 30 days. Download your favourites first.
             </p>
           </div>
           <Link
-            href="/"
+            href="/booth"
             className="rounded-xl bg-[#1d6048] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#174f39]"
           >
             Back to booth
@@ -186,7 +232,7 @@ export default function MyStripsPage() {
               Take 4 shots in the booth and click <strong>Save to cloud</strong> to keep them here.
             </p>
             <Link
-              href="/"
+              href="/booth"
               className="mt-5 inline-block rounded-xl bg-[#b3212d] px-5 py-2.5 text-xs font-extrabold text-white hover:bg-[#9e1924]"
             >
               Open photo booth
@@ -196,6 +242,7 @@ export default function MyStripsPage() {
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((item) => {
               const daysLeft = daysRemaining(item.expiresAt);
+              const isConfirming = confirmId === item.sessionId;
               return (
                 <article
                   key={item.sessionId}
@@ -225,21 +272,29 @@ export default function MyStripsPage() {
                     </div>
                     <div className="flex items-center gap-2">
                       {item.signedUrl && (
-                        <a
-                          href={item.signedUrl}
-                          download={`cl1ck-strip-${item.designId}.jpg`}
+                        <button
+                          type="button"
+                          onClick={() => void handleDownload(item)}
                           className="rounded-lg bg-[#1d6048] px-3 py-1.5 text-[11px] font-extrabold text-white transition hover:bg-[#174f39]"
                         >
                           Download
-                        </a>
+                        </button>
                       )}
                       <button
                         type="button"
                         disabled={deletingId === item.sessionId}
-                        onClick={() => handleDelete(item)}
-                        className="rounded-lg border border-[#d9cfbe] px-3 py-1.5 text-[11px] font-bold text-[#8f1822] transition hover:bg-[#b3212d]/10 disabled:opacity-50"
+                        onClick={() => void handleDelete(item)}
+                        className={`rounded-lg px-3 py-1.5 text-[11px] font-bold transition disabled:opacity-50 ${
+                          isConfirming
+                            ? "bg-[#b3212d] text-white"
+                            : "border border-[#d9cfbe] text-[#8f1822] hover:bg-[#b3212d]/10"
+                        }`}
                       >
-                        {deletingId === item.sessionId ? "..." : "Delete"}
+                        {deletingId === item.sessionId
+                          ? "..."
+                          : isConfirming
+                            ? "Confirm"
+                            : "Delete"}
                       </button>
                     </div>
                   </div>
