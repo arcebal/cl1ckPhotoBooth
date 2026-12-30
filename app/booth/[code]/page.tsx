@@ -57,6 +57,7 @@ type SyncMessage =
   | { type: "activeShot"; slot: number }
   | { type: "timer"; enabled: boolean }
   | { type: "hostLock"; locked: boolean }
+  | { type: "phase"; phase: "capture" | "preview" }
   | { type: "backdrop"; id: BackdropId }
   | { type: "syncRequest" }
   | { type: "countdown"; value: number | null }
@@ -99,7 +100,7 @@ export default function BoothRoomPage() {
   const [exporting, setExporting] = useState(false);
   const [isFlashing, setIsFlashing] = useState(false);
   const [timerEnabled, setTimerEnabled] = useState(false);
-  const [hostLock, setHostLock] = useState(false);
+  const [hostLock, setHostLock] = useState(true);
   const [backdropId, setBackdropId] = useState<BackdropId>("none");
   const [countdown, setCountdown] = useState<number | null>(null);
   const [previewSlot, setPreviewSlot] = useState<number | null>(null);
@@ -117,6 +118,7 @@ export default function BoothRoomPage() {
     timerEnabled,
     hostLock,
     backdropId,
+    phase,
   });
   useEffect(() => {
     latestStateRef.current = {
@@ -127,8 +129,9 @@ export default function BoothRoomPage() {
       timerEnabled,
       hostLock,
       backdropId,
+      phase,
     };
-  }, [photos, activeShot, filterIndex, designId, timerEnabled, hostLock, backdropId]);
+  }, [photos, activeShot, filterIndex, designId, timerEnabled, hostLock, backdropId, phase]);
 
   const roomRef = useRef<Room | null>(null);
   const videoElsRef = useRef<Map<string, HTMLVideoElement>>(new Map());
@@ -203,6 +206,12 @@ export default function BoothRoomPage() {
     const next = !hostLock;
     setHostLock(next);
     broadcast({ type: "hostLock", locked: next });
+  }
+
+  function changePhase(next: "capture" | "preview") {
+    if (controlsLocked) return;
+    setPhase(next);
+    broadcast({ type: "phase", phase: next });
   }
 
   function selectShot(slot: number) {
@@ -357,6 +366,8 @@ export default function BoothRoomPage() {
             setTimerEnabled(msg.enabled);
           } else if (msg.type === "hostLock" && typeof msg.locked === "boolean") {
             setHostLock(msg.locked);
+          } else if (msg.type === "phase" && (msg.phase === "capture" || msg.phase === "preview")) {
+            setPhase(msg.phase);
           } else if (msg.type === "backdrop" && msg.id) {
             setBackdropId(msg.id);
           } else if (msg.type === "syncRequest" && isHost) {
@@ -371,6 +382,7 @@ export default function BoothRoomPage() {
             state.photos.forEach((dataUrl, slot) => {
               if (dataUrl) sendChunkedShot(slot, dataUrl, state.activeShot, true);
             });
+            broadcast({ type: "phase", phase: state.phase });
           } else if (msg.type === "countdown") {
             setCountdown(msg.value);
           } else if (msg.type === "clear" && typeof msg.slot === "number") {
@@ -1062,10 +1074,11 @@ export default function BoothRoomPage() {
               {completed === 4 && (
                 <button
                   type="button"
-                  onClick={() => setPhase("preview")}
-                  className="anim-stagger-rise mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#f0ca61] px-4 text-sm font-extrabold text-[#173f31] shadow-[0_10px_24px_rgba(240,202,97,.25)] transition hover:bg-[#f5d87e]"
+                  disabled={controlsLocked}
+                  onClick={() => changePhase("preview")}
+                  className="anim-stagger-rise mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#f0ca61] px-4 text-sm font-extrabold text-[#173f31] shadow-[0_10px_24px_rgba(240,202,97,.25)] transition hover:bg-[#f5d87e] disabled:opacity-55"
                 >
-                  Preview strip &amp; export →
+                  {controlsLocked ? "Waiting for host to open preview..." : "Preview strip & export →"}
                 </button>
               )}
             </>
@@ -1074,8 +1087,9 @@ export default function BoothRoomPage() {
               <div className="mb-4 flex items-center justify-between px-1 text-white/80">
                 <button
                   type="button"
-                  onClick={() => setPhase("capture")}
-                  className="rounded-full border border-white/25 px-3 py-1 text-xs font-bold transition hover:border-white/50 hover:text-white"
+                  disabled={controlsLocked}
+                  onClick={() => changePhase("capture")}
+                  className="rounded-full border border-white/25 px-3 py-1 text-xs font-bold transition hover:border-white/50 hover:text-white disabled:opacity-45"
                 >
                   ← Back to shots
                 </button>

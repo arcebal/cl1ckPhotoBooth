@@ -39,7 +39,7 @@ export const STRIP_DESIGNS: StripDesign[] = [
     label: "Classic",
     layout: "horizontal",
     width: 1600,
-    height: 760,
+    height: 600,
     background: "#f6f0e5",
     accentBar: "#b3212d",
     frameBg: "#ffffff",
@@ -53,7 +53,7 @@ export const STRIP_DESIGNS: StripDesign[] = [
     label: "4-Cut",
     layout: "vertical",
     width: 640,
-    height: 1860,
+    height: 1990,
     background: "#f6f0e5",
     accentBar: "#d4a940",
     frameBg: "#ffffff",
@@ -67,7 +67,7 @@ export const STRIP_DESIGNS: StripDesign[] = [
     label: "Evergreen",
     layout: "horizontal",
     width: 1600,
-    height: 760,
+    height: 600,
     background: "#173f31",
     accentBar: "#f0ca61",
     frameBg: "#fbf7ef",
@@ -121,6 +121,14 @@ function triggerDownload(filename: string, href: string) {
   a.click();
 }
 
+function stripFilename(ext: "jpg" | "pdf"): string {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  return `cl1ck - ${yyyy}-${mm}-${dd}.${ext}`;
+}
+
 export async function composeStrip(
   photos: Array<string | null>,
   filterCss: string,
@@ -145,32 +153,32 @@ export async function composeStrip(
     year: "numeric",
   });
 
-  // Compute photo slots per layout
+  // Compute exact 4:3 photo slots so neither Solo nor Duo/Group frames get chopped off.
   const slots: Array<{ x: number; y: number; w: number; h: number }> = [];
   if (design.layout === "horizontal") {
-    const margin = 60;
+    const margin = 52;
     const gap = 24;
-    const top = 188;
+    const top = 178;
     const w = (design.width - margin * 2 - gap * 3) / 4;
-    const h = 420;
+    const h = Math.round((w * 3) / 4);
     for (let i = 0; i < 4; i++) {
       slots.push({ x: margin + i * (w + gap), y: top, w, h });
     }
     ctx.fillStyle = design.titleColor;
     ctx.font = "700 46px Georgia, serif";
-    ctx.fillText("cl1ck", 60, 96);
+    ctx.fillText("cl1ck", margin, 92);
     ctx.fillStyle = design.subtitleColor;
     ctx.font = "500 22px system-ui, sans-serif";
-    ctx.fillText(ACTIVE_THEME.stripSubtitle, 60, 134);
+    ctx.fillText(ACTIVE_THEME.stripSubtitle, margin, 130);
     ctx.textAlign = "right";
-    ctx.fillText(dateLabel, design.width - 60, 134);
+    ctx.fillText(dateLabel, design.width - margin, 130);
     ctx.textAlign = "left";
   } else {
     const margin = 52;
     const gap = 26;
     const top = 66;
     const w = design.width - margin * 2;
-    const h = 365;
+    const h = Math.round((w * 3) / 4);
     for (let i = 0; i < 4; i++) {
       slots.push({ x: margin, y: top + i * (h + gap), w, h });
     }
@@ -245,7 +253,7 @@ export async function saveStripJpeg(
           return;
         }
         const url = URL.createObjectURL(blob);
-        triggerDownload(`cl1ck-strip-${designId}.jpg`, url);
+        triggerDownload(stripFilename("jpg"), url);
         URL.revokeObjectURL(url);
         resolve();
       },
@@ -277,7 +285,7 @@ export async function saveStripPdf(
     design.width,
     design.height
   );
-  pdf.save(`cl1ck-strip-${designId}.pdf`);
+  pdf.save(stripFilename("pdf"));
 }
 
 export async function printStrip(
