@@ -5,6 +5,33 @@
   --font-display: var(--font-fraunces), Georgia, serif;
 }
 
+:root {
+  --t-bg: #f6f0e5;
+  --t-card: #fffdf8;
+  --t-card-border: #e2d8c8;
+  --t-text: #173f31;
+  --t-muted: #5b6b60;
+  --t-primary: #b3212d;
+  --t-secondary: #1d6048;
+  --t-dark: #173f31;
+  --t-dark-soft: #133328;
+  --t-gold: #f0ca61;
+  --t-tint-bg: #f8ecd0;
+  --t-tint-text: #5d4407;
+  --t-flow-bg: #fbf3ee;
+  --t-stripe: repeating-linear-gradient(
+    90deg,
+    #b11f2a 0 46px,
+    #f6f0e5 46px 58px,
+    #1d6048 58px 104px,
+    #f6f0e5 104px 116px
+  );
+}
+
+.theme-stripe {
+  background: var(--t-stripe);
+}
+
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;

@@ -307,7 +307,7 @@ export function BentoActions() {
       <div className="flex flex-wrap items-center gap-3">
         <Link
           href="/booth"
-          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#b3212d] px-6 text-sm font-extrabold text-white shadow-[0_10px_22px_rgba(132,25,35,.22)] transition hover:-translate-y-0.5 hover:bg-[#9e1924] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1d6048] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fffdf8]"
+          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--t-primary)] px-6 text-sm font-extrabold text-white shadow-[0_10px_22px_rgba(0,0,0,.18)] transition hover:-translate-y-0.5 hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-secondary)] focus-visible:ring-offset-2"
         >
           <CameraIcon className="h-4 w-4" />
           Start solo booth
@@ -315,7 +315,7 @@ export function BentoActions() {
         <button
           type="button"
           onClick={openModal}
-          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#1d6048] px-6 text-sm font-extrabold text-white shadow-[0_10px_22px_rgba(26,82,62,.18)] transition hover:-translate-y-0.5 hover:bg-[#174f39] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1d6048] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fffdf8]"
+          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--t-secondary)] px-6 text-sm font-extrabold text-white shadow-[0_10px_22px_rgba(0,0,0,.15)] transition hover:-translate-y-0.5 hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-secondary)] focus-visible:ring-offset-2"
         >
           Create live link
         </button>
@@ -340,7 +340,7 @@ export function BentoActions() {
         />
         <button
           type="submit"
-          className="shrink-0 rounded-full bg-[#173f31] px-5 py-2 text-xs font-extrabold text-white transition hover:bg-[#1d6048]"
+          className="shrink-0 rounded-full bg-[var(--t-dark)] px-5 py-2 text-xs font-extrabold text-white transition hover:opacity-90"
         >
           Join →
         </button>

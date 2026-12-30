@@ -165,8 +165,8 @@ export default function MyStripsPage() {
   }
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#f6f0e5] text-[#173f31]">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-2 bg-[repeating-linear-gradient(90deg,#b11f2a_0_46px,#f6f0e5_46px_58px,#1d6048_58px_104px,#f6f0e5_104px_116px)]" />
+    <main className="relative min-h-screen overflow-hidden bg-[var(--t-bg)] text-[var(--t-text)]">
+      <div className="theme-stripe pointer-events-none absolute inset-x-0 top-0 h-2" />
       <Snowflake className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[#b11f2a]/7" />
 
       <header className="relative z-40 mx-auto flex w-full max-w-[1200px] items-center justify-between px-5 pb-5 pt-7 sm:px-9">

@@ -30,7 +30,7 @@ create policy "users update own media"
 create table if not exists public.site_settings (
   id text primary key default 'default' check (id = 'default'),
   active_theme text not null default 'christmas'
-    check (active_theme in ('christmas', 'valentines', 'birthday', 'graduation')),
+    check (active_theme in ('christmas', 'valentines', 'birthday', 'graduation', 'newyear2027', 'cny')),
   updated_at timestamptz not null default now()
 );
 

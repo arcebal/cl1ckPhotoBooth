@@ -274,8 +274,8 @@ export default function SoloBoothPage() {
   const dashOffset = RING_CIRCUMFERENCE * (1 - holdProgress);
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#f6f0e5] text-[#173f31]">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-2 bg-[repeating-linear-gradient(90deg,#b11f2a_0_46px,#f6f0e5_46px_58px,#1d6048_58px_104px,#f6f0e5_104px_116px)]" />
+    <main className="relative min-h-screen overflow-hidden bg-[var(--t-bg)] text-[var(--t-text)]">
+      <div className="theme-stripe pointer-events-none absolute inset-x-0 top-0 h-2" />
       <Snowflake className="pointer-events-none absolute -left-10 top-24 h-40 w-40 rotate-12 text-[#1d6048]/8" />
       <Snowflake className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[#b11f2a]/7" />
 
@@ -296,7 +296,7 @@ export default function SoloBoothPage() {
       </header>
 
       <section className="relative z-10 mx-auto w-full max-w-[920px] px-5 pb-14 sm:px-9">
-        <div className="overflow-hidden rounded-[28px] bg-[#183d31] p-4 shadow-[0_30px_80px_rgba(58,60,42,.18)] sm:p-6">
+        <div className="overflow-hidden rounded-[28px] bg-[var(--t-dark)] p-4 shadow-[0_30px_80px_rgba(0,0,0,.22)] sm:p-6">
           {phase === "capture" ? (
             <>
               <div className="mb-3 flex items-center justify-between px-1 text-white/75 sm:mb-4">

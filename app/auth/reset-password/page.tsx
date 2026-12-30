@@ -43,8 +43,8 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#f6f0e5] px-5 text-[#173f31]">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-2 bg-[repeating-linear-gradient(90deg,#b11f2a_0_46px,#f6f0e5_46px_58px,#1d6048_58px_104px,#f6f0e5_104px_116px)]" />
+    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[var(--t-bg)] px-5 text-[var(--t-text)]">
+      <div className="theme-stripe pointer-events-none absolute inset-x-0 top-0 h-2" />
       <Snowflake className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[#b11f2a]/7" />
 
       <div className="relative z-10 w-full max-w-sm rounded-3xl border border-[#d9cfbe] bg-[#fffdf8] p-6 shadow-[0_24px_60px_rgba(58,60,42,.15)]">
