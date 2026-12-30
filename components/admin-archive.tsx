@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AuthBar } from "@/components/auth-bar";
-import { CameraIcon, Snowflake } from "@/components/icons";
+import { Snowflake } from "@/components/icons";
 
 interface AdminSession {
   sessionId: string;
@@ -169,11 +169,12 @@ export function AdminArchive() {
       <Snowflake className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[#b11f2a]/7" />
 
       <header className="relative z-40 mx-auto flex w-full max-w-[1200px] items-center justify-between px-5 pb-5 pt-7 sm:px-9">
-        <Link href="/" className="flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-full bg-[#b3212d] text-[#fffaf1] shadow-sm">
-            <CameraIcon className="h-5 w-5" />
-          </span>
-          <span className="font-display text-[23px] font-bold tracking-[-0.03em]">cl1ck</span>
+        <Link href="/" className="flex items-center">
+          <img
+            src="/cl1ck-logo.png"
+            alt="cl1ck"
+            className="h-9 w-auto object-contain sm:h-11"
+          />
         </Link>
         <AuthBar />
       </header>

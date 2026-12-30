@@ -1,20 +1,41 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import type { User } from "@supabase/supabase-js";
+import { Snowflake } from "@/components/icons";
 import { supabaseClient } from "@/lib/supabase/client";
+
+type AuthMode = "signin" | "signup" | "forgot";
+
+const MINI_FRAMES = [
+  "from-[#e6d8c5] to-[#d9c3a9]",
+  "from-[#d4e2d8] to-[#b7cdb9]",
+  "from-[#ead4d2] to-[#d9b4b0]",
+  "from-[#f0e0be] to-[#dec492]",
+];
 
 export function AuthBar() {
   const [user, setUser] = useState<User | null>(null);
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
+  const [mounted, setMounted] = useState(false);
+  const [mode, setMode] = useState<AuthMode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: "error" | "info"; text: string } | null>(null);
 
   const client = supabaseClient();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!client) return;
@@ -34,8 +55,23 @@ export function AuthBar() {
     };
   }, [client]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeModal();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
   if (!client) {
     return null;
+  }
+
+  function closeModal() {
+    setOpen(false);
+    setMessage(null);
+    setShowPassword(false);
   }
 
   async function handleSubmit(event: React.FormEvent) {
@@ -49,26 +85,44 @@ export function AuthBar() {
           redirectTo: `${window.location.origin}/auth/callback?next=/auth/reset-password`,
         });
         if (error) throw error;
-        setMessage({
-          kind: "info",
-          text: "Reset link sent! Check your email inbox.",
-        });
+        setMessage({ kind: "info", text: "Reset link sent! Check your email inbox." });
       } else if (mode === "signup") {
-        const { error } = await client.auth.signUp({
+        if (password.length < 8) {
+          throw new Error("Password must be at least 8 characters.");
+        }
+        if (password !== confirmPassword) {
+          throw new Error("Passwords do not match.");
+        }
+        const { data, error } = await client.auth.signUp({
           email: email.trim(),
           password,
-          options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+          options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=/booth` },
         });
         if (error) throw error;
-        setMessage({ kind: "info", text: "Check your email to confirm your account." });
+        if (data.session) {
+          closeModal();
+          setPassword("");
+          setConfirmPassword("");
+          if (pathname === "/") router.push("/booth");
+        } else {
+          setMessage({
+            kind: "info",
+            text: "Check your email to confirm — the link takes you straight to the booth!",
+          });
+        }
       } else {
         const { error } = await client.auth.signInWithPassword({
           email: email.trim(),
           password,
         });
         if (error) throw error;
-        setOpen(false);
+        closeModal();
         setPassword("");
+        setConfirmPassword("");
+        // Take users straight into the booth after signing in from the landing page.
+        if (pathname === "/") {
+          router.push("/booth");
+        }
       }
     } catch (err) {
       setMessage({
@@ -91,7 +145,7 @@ export function AuthBar() {
       <div className="flex items-center gap-2">
         <Link
           href="/my-strips"
-          className="rounded-full border border-[#d9cfbe] bg-white/60 px-3.5 py-1.5 text-xs font-bold text-[#173f31] transition hover:border-[#aab5a8] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1d6048]"
+          className="rounded-full border border-[#d9cfbe] bg-white/65 px-3.5 py-1.5 text-xs font-bold text-[#173f31] transition hover:border-[#aab5a8] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1d6048]"
         >
           My strips
         </Link>
@@ -101,7 +155,7 @@ export function AuthBar() {
         <button
           type="button"
           onClick={handleSignOut}
-          className="rounded-full border border-[#d9cfbe] bg-white/60 px-3.5 py-1.5 text-xs font-bold text-[#173f31] transition hover:border-[#aab5a8] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1d6048]"
+          className="rounded-full border border-[#d9cfbe] bg-white/65 px-3.5 py-1.5 text-xs font-bold text-[#173f31] transition hover:border-[#aab5a8] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1d6048]"
         >
           Sign out
         </button>
@@ -109,120 +163,253 @@ export function AuthBar() {
     );
   }
 
+  const modal = open && mounted
+    ? createPortal(
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#102c23]/55 p-4 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeModal();
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Account sign in"
+            className="grid max-h-[90vh] w-full max-w-[780px] overflow-y-auto rounded-[28px] border border-white/60 bg-[#fffdf8] shadow-[0_32px_90px_rgba(16,44,35,.34)] md:grid-cols-[0.9fr_1.1fr]"
+          >
+            {/* Left festive evergreen panel */}
+            <div className="relative hidden flex-col items-center justify-between overflow-hidden bg-[#173f31] px-8 py-9 text-center text-[#f6f0e5] md:flex">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-2 bg-[repeating-linear-gradient(90deg,#b11f2a_0_28px,#f6f0e5_28px_36px,#1d6048_36px_64px,#f6f0e5_64px_72px)]" />
+              <Snowflake className="pointer-events-none absolute -left-8 top-12 h-32 w-32 rotate-12 text-[#f0ca61]/10" />
+              <Snowflake className="pointer-events-none absolute -right-10 bottom-8 h-36 w-36 text-white/10" />
+
+              <div className="relative z-10 w-[132px] -rotate-3 overflow-hidden rounded-xl border border-[#e2d8c8] bg-[#fffdf8] p-2 shadow-[0_18px_36px_rgba(0,0,0,.28)]">
+                <div className="h-1.5 w-full rounded-full bg-[#b3212d]" />
+                <div className="mt-2 space-y-1.5">
+                  {MINI_FRAMES.map((gradient) => (
+                    <div
+                      key={gradient}
+                      className={`grid aspect-[4/3] place-items-center rounded-md bg-gradient-to-br ${gradient}`}
+                    >
+                      <Snowflake className="h-4 w-4 text-[#173f31]/30" />
+                    </div>
+                  ))}
+                </div>
+                <p className="font-display mt-1.5 text-[11px] font-bold text-[#173f31]">cl1ck</p>
+              </div>
+
+              <div className="relative z-10 mt-6">
+                <h3 className="font-display text-2xl font-bold leading-tight">
+                  Keep every merry strip safe.
+                </h3>
+                <p className="mt-2 text-xs text-[#f6f0e5]/70">Saved privately for 30 days.</p>
+              </div>
+            </div>
+
+            {/* Right ivory form panel */}
+            <div className="relative flex flex-col justify-center px-7 py-8 sm:px-9 sm:py-9">
+              <button
+                type="button"
+                aria-label="Close sign in dialog"
+                onClick={closeModal}
+                className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full text-lg font-bold text-[#5b6b60] transition hover:bg-[#f1eadc] hover:text-[#173f31]"
+              >
+                ×
+              </button>
+
+              <img
+                src="/cl1ck-logo.png"
+                alt="cl1ck"
+                className="h-9 w-auto self-start object-contain"
+              />
+
+              {mode !== "forgot" && (
+                <div className="mt-5 grid grid-cols-2 rounded-full border border-[#e1d6c5] bg-[#f6f0e5] p-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMessage(null);
+                      setMode("signin");
+                    }}
+                    className={`rounded-full py-1.5 text-xs font-extrabold transition ${
+                      mode === "signin"
+                        ? "bg-[#1d6048] text-white shadow-sm"
+                        : "text-[#5b6b60] hover:text-[#173f31]"
+                    }`}
+                  >
+                    Sign in
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMessage(null);
+                      setMode("signup");
+                    }}
+                    className={`rounded-full py-1.5 text-xs font-extrabold transition ${
+                      mode === "signup"
+                        ? "bg-[#1d6048] text-white shadow-sm"
+                        : "text-[#5b6b60] hover:text-[#173f31]"
+                    }`}
+                  >
+                    Create account
+                  </button>
+                </div>
+              )}
+
+              <h2 className="font-display mt-5 text-2xl font-bold text-[#173f31]">
+                {mode === "signin"
+                  ? "Welcome back"
+                  : mode === "signup"
+                    ? "Create your account"
+                    : "Reset password"}
+              </h2>
+              <p className="mt-1 text-xs text-[#69756c]">
+                {mode === "signin"
+                  ? "Sign in to view and save your holiday photo strips."
+                  : mode === "signup"
+                    ? "Save your 4-cut strips privately and download anytime."
+                    : "Enter your email and we will send a recovery link."}
+              </p>
+
+              <form onSubmit={handleSubmit} className="mt-5 space-y-3">
+                <input
+                  type="email"
+                  required
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full rounded-xl border border-[#d9cfbe] bg-white px-3.5 py-2.5 text-sm text-[#173f31] outline-none transition focus:border-[#1d6048] focus:ring-2 focus:ring-[#1d6048]/15"
+                />
+
+                {mode !== "forgot" && (
+                  <>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        required
+                        minLength={mode === "signup" ? 8 : 6}
+                        autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                        placeholder={
+                          mode === "signup" ? "Password (min 8 chars)" : "Password"
+                        }
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className="w-full rounded-xl border border-[#d9cfbe] bg-white py-2.5 pl-3.5 pr-16 text-sm text-[#173f31] outline-none transition focus:border-[#1d6048] focus:ring-2 focus:ring-[#1d6048]/15"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#5b6b60] hover:text-[#173f31]"
+                      >
+                        {showPassword ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                    {mode === "signup" && (
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        required
+                        minLength={8}
+                        autoComplete="new-password"
+                        placeholder="Confirm password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        className="w-full rounded-xl border border-[#d9cfbe] bg-white px-3.5 py-2.5 text-sm text-[#173f31] outline-none transition focus:border-[#1d6048] focus:ring-2 focus:ring-[#1d6048]/15"
+                      />
+                    )}
+                  </>
+                )}
+
+                {mode === "signin" && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMessage(null);
+                        setMode("forgot");
+                      }}
+                      className="text-[11px] font-semibold text-[#1d6048] hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                )}
+
+                {message && (
+                  <p
+                    role={message.kind === "error" ? "alert" : "status"}
+                    className={`rounded-xl px-3 py-2 text-xs font-medium ${
+                      message.kind === "error"
+                        ? "bg-[#b3212d]/10 text-[#8f1822]"
+                        : "bg-[#1d6048]/10 text-[#173f31]"
+                    }`}
+                  >
+                    {message.text}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="w-full rounded-full bg-[#b3212d] py-3 text-sm font-extrabold text-white shadow-[0_8px_20px_rgba(132,25,35,.22)] transition hover:bg-[#9e1924] disabled:opacity-50"
+                >
+                  {busy
+                    ? "Working..."
+                    : mode === "signin"
+                      ? "Sign in"
+                      : mode === "signup"
+                        ? "Create account"
+                        : "Send reset link"}
+                </button>
+              </form>
+
+              {mode === "forgot" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMessage(null);
+                    setMode("signin");
+                  }}
+                  className="mt-3 text-center text-xs font-semibold text-[#5b6b60] hover:text-[#173f31]"
+                >
+                  ← Back to sign in
+                </button>
+              )}
+
+              <div className="my-4 flex items-center gap-3 text-[11px] text-[#8a8f84]">
+                <span className="h-px flex-1 bg-[#e1d6c5]" />
+                <span>or</span>
+                <span className="h-px flex-1 bg-[#e1d6c5]" />
+              </div>
+
+              <button
+                type="button"
+                onClick={closeModal}
+                className="w-full rounded-full border border-[#d9cfbe] py-2 text-xs font-bold text-[#486456] transition hover:bg-[#f6f0e5] hover:text-[#173f31]"
+              >
+                Continue as guest
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )
+    : null;
+
   return (
-    <div className="relative">
+    <>
       <button
         type="button"
         onClick={() => {
           setMessage(null);
-          setOpen((v) => !v);
+          setMode("signin");
+          setOpen(true);
         }}
         className="rounded-full border border-[#1d6048] bg-[#1d6048] px-4 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#174f39] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1d6048] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f0e5]"
       >
         Sign in
       </button>
-
-      {open && (
-        <div
-          role="dialog"
-          aria-label="Account sign in"
-          className="absolute right-0 top-11 z-50 w-72 rounded-2xl border border-[#d9cfbe] bg-[#fffdf8] p-4 shadow-[0_20px_50px_rgba(58,60,42,.18)]"
-        >
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-display text-lg font-bold text-[#173f31]">
-              {mode === "signin"
-                ? "Welcome back"
-                : mode === "signup"
-                  ? "Create account"
-                  : "Reset password"}
-            </h2>
-            <button
-              type="button"
-              aria-label="Close"
-              onClick={() => setOpen(false)}
-              className="grid h-6 w-6 place-items-center rounded-full text-sm font-bold text-[#5b6b60] hover:bg-[#f1eadc]"
-            >
-              ×
-            </button>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-2.5">
-            <input
-              type="email"
-              required
-              autoComplete="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-xl border border-[#d9cfbe] bg-white px-3 py-2 text-xs text-[#173f31] outline-none focus:border-[#1d6048]"
-            />
-            {mode !== "forgot" && (
-              <input
-                type="password"
-                required
-                minLength={6}
-                autoComplete={mode === "signin" ? "current-password" : "new-password"}
-                placeholder="Password (min 6 chars)"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border border-[#d9cfbe] bg-white px-3 py-2 text-xs text-[#173f31] outline-none focus:border-[#1d6048]"
-              />
-            )}
-
-            {message && (
-              <p
-                role={message.kind === "error" ? "alert" : "status"}
-                className={`rounded-lg px-2.5 py-1.5 text-[11px] font-medium ${
-                  message.kind === "error"
-                    ? "bg-[#b3212d]/10 text-[#8f1822]"
-                    : "bg-[#1d6048]/10 text-[#173f31]"
-                }`}
-              >
-                {message.text}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={busy}
-              className="w-full rounded-xl bg-[#b3212d] py-2 text-xs font-extrabold text-white transition hover:bg-[#9e1924] disabled:opacity-50"
-            >
-              {busy
-                ? "Working..."
-                : mode === "signin"
-                  ? "Sign in"
-                  : mode === "signup"
-                    ? "Create account"
-                    : "Send reset link"}
-            </button>
-          </form>
-
-          <div className="mt-3 flex flex-col gap-1.5 text-center text-[11px] font-semibold text-[#5b6b60]">
-            {mode === "signin" && (
-              <button
-                type="button"
-                onClick={() => {
-                  setMessage(null);
-                  setMode("forgot");
-                }}
-                className="hover:text-[#173f31]"
-              >
-                Forgot password?
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setMessage(null);
-                setMode((m) => (m === "signin" ? "signup" : "signin"));
-              }}
-              className="hover:text-[#173f31]"
-            >
-              {mode === "signin" ? "Need an account? Sign up" : "Already have an account? Sign in"}
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
+      {modal}
+    </>
   );
 }

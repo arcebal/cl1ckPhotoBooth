@@ -9,7 +9,7 @@ async function authorizeAdmin() {
   const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
   const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
 
-  if (!adminEmail || !supabaseUrl || !serviceRoleKey) {
+  if (!supabaseUrl || !serviceRoleKey) {
     return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
   }
 
@@ -20,9 +20,22 @@ async function authorizeAdmin() {
 
   const { data: userData } = await userClient.auth.getUser();
   const user = userData.user;
-  const signedInEmail = user?.email?.trim().toLowerCase();
-  // Return 404 (not 401/403) and require verified email so non-owners cannot probe this endpoint.
-  if (!user || !user.email_confirmed_at || signedInEmail !== adminEmail) {
+  if (!user || !user.email_confirmed_at) {
+    return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
+  }
+
+  const signedInEmail = user.email?.trim().toLowerCase();
+  const { data: profile } = await userClient
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const isRoleAdmin = profile?.role === "admin";
+  const isEnvOwner = Boolean(adminEmail && signedInEmail === adminEmail);
+
+  // Return 404 (not 401/403) and require verified email + admin role or owner email.
+  if (!isRoleAdmin && !isEnvOwner) {
     return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
   }
 
@@ -80,7 +93,11 @@ export async function DELETE(request: Request) {
 
   let body: { sessionIds?: unknown };
   try {
-    body = (await request.json()) as { sessionIds?: unknown };
+    const parsed: unknown = await request.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    }
+    body = parsed as { sessionIds?: unknown };
   } catch {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }

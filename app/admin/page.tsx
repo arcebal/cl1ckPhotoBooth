@@ -6,9 +6,6 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
   const adminEmail = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
-  if (!adminEmail) {
-    notFound();
-  }
 
   const supabase = await supabaseServer();
   if (!supabase) {
@@ -17,10 +14,22 @@ export default async function AdminPage() {
 
   const { data } = await supabase.auth.getUser();
   const user = data.user;
-  const userEmail = user?.email?.trim().toLowerCase();
+  if (!user || !user.email_confirmed_at) {
+    notFound();
+  }
 
-  // Return a real HTTP 404 for guests, unverified accounts, and non-owners so no admin UI leaks.
-  if (!user || !user.email_confirmed_at || userEmail !== adminEmail) {
+  const userEmail = user.email?.trim().toLowerCase();
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const isRoleAdmin = profile?.role === "admin";
+  const isEnvOwner = Boolean(adminEmail && userEmail === adminEmail);
+
+  // Return a real HTTP 404 for guests, unverified accounts, and non-admins so no admin UI leaks.
+  if (!isRoleAdmin && !isEnvOwner) {
     notFound();
   }
 

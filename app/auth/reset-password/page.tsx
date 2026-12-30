@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CameraIcon, Snowflake } from "@/components/icons";
+import { Snowflake } from "@/components/icons";
 import { supabaseClient } from "@/lib/supabase/client";
 
 export default function ResetPasswordPage() {
@@ -15,8 +15,8 @@ export default function ResetPasswordPage() {
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters.");
       return;
     }
     if (password !== confirm) {
@@ -48,11 +48,12 @@ export default function ResetPasswordPage() {
       <Snowflake className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[#b11f2a]/7" />
 
       <div className="relative z-10 w-full max-w-sm rounded-3xl border border-[#d9cfbe] bg-[#fffdf8] p-6 shadow-[0_24px_60px_rgba(58,60,42,.15)]">
-        <Link href="/" className="mb-4 flex items-center gap-2.5">
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-[#b3212d] text-[#fffaf1]">
-            <CameraIcon className="h-4 w-4" />
-          </span>
-          <span className="font-display text-xl font-bold tracking-[-0.03em]">cl1ck</span>
+        <Link href="/" className="mb-4 flex items-center">
+          <img
+            src="/cl1ck-logo.png"
+            alt="cl1ck"
+            className="h-9 w-auto object-contain"
+          />
         </Link>
 
         {done ? (
@@ -75,9 +76,9 @@ export default function ResetPasswordPage() {
             <input
               type="password"
               required
-              minLength={6}
+              minLength={8}
               autoComplete="new-password"
-              placeholder="New password (min 6 chars)"
+              placeholder="New password (min 8 chars)"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full rounded-xl border border-[#d9cfbe] bg-white px-3 py-2.5 text-xs outline-none focus:border-[#1d6048]"
@@ -85,7 +86,7 @@ export default function ResetPasswordPage() {
             <input
               type="password"
               required
-              minLength={6}
+              minLength={8}
               autoComplete="new-password"
               placeholder="Confirm new password"
               value={confirm}
