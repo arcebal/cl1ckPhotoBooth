@@ -145,17 +145,17 @@ export function AuthBar() {
       <div className="flex items-center gap-2">
         <Link
           href="/my-strips"
-          className="rounded-full border border-[#d9cfbe] bg-white/65 px-3.5 py-1.5 text-xs font-bold text-[#173f31] transition hover:border-[#aab5a8] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1d6048]"
+          className="rounded-full border border-[var(--t-card-border)] bg-white/65 px-3.5 py-1.5 text-xs font-bold text-[var(--t-dark)] transition hover:border-[#aab5a8] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-secondary)]"
         >
           My strips
         </Link>
-        <span className="hidden max-w-[160px] truncate rounded-full border border-[#d9cfbe] bg-white/55 px-3 py-1.5 text-[11px] font-semibold text-[#324f40] sm:inline-block">
+        <span className="hidden max-w-[160px] truncate rounded-full border border-[var(--t-card-border)] bg-white/55 px-3 py-1.5 text-[11px] font-semibold text-[#324f40] sm:inline-block">
           {user.email}
         </span>
         <button
           type="button"
           onClick={handleSignOut}
-          className="rounded-full border border-[#d9cfbe] bg-white/65 px-3.5 py-1.5 text-xs font-bold text-[#173f31] transition hover:border-[#aab5a8] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1d6048]"
+          className="rounded-full border border-[var(--t-card-border)] bg-white/65 px-3.5 py-1.5 text-xs font-bold text-[var(--t-dark)] transition hover:border-[#aab5a8] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-secondary)]"
         >
           Sign out
         </button>
@@ -166,7 +166,7 @@ export function AuthBar() {
   const modal = open && mounted
     ? createPortal(
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#102c23]/55 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[var(--t-dark-soft)]/55 p-4 backdrop-blur-sm"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) closeModal();
           }}
@@ -178,31 +178,31 @@ export function AuthBar() {
             className="grid max-h-[90vh] w-full max-w-[780px] overflow-y-auto rounded-[28px] border border-white/60 bg-[#fffdf8] shadow-[0_32px_90px_rgba(16,44,35,.34)] md:grid-cols-[0.9fr_1.1fr]"
           >
             {/* Left festive evergreen panel */}
-            <div className="relative hidden flex-col items-center justify-between overflow-hidden bg-[#173f31] px-8 py-9 text-center text-[#f6f0e5] md:flex">
-              <div className="pointer-events-none absolute inset-x-0 top-0 h-2 bg-[repeating-linear-gradient(90deg,#b11f2a_0_28px,#f6f0e5_28px_36px,#1d6048_36px_64px,#f6f0e5_64px_72px)]" />
-              <Snowflake className="pointer-events-none absolute -left-8 top-12 h-32 w-32 rotate-12 text-[#f0ca61]/10" />
+            <div className="relative hidden flex-col items-center justify-between overflow-hidden bg-[var(--t-dark)] px-8 py-9 text-center text-[var(--t-bg)] md:flex">
+              <div className="theme-stripe pointer-events-none absolute inset-x-0 top-0 h-2" />
+              <Snowflake className="pointer-events-none absolute -left-8 top-12 h-32 w-32 rotate-12 text-[var(--t-gold)]/10" />
               <Snowflake className="pointer-events-none absolute -right-10 bottom-8 h-36 w-36 text-white/10" />
 
-              <div className="relative z-10 w-[132px] -rotate-3 overflow-hidden rounded-xl border border-[#e2d8c8] bg-[#fffdf8] p-2 shadow-[0_18px_36px_rgba(0,0,0,.28)]">
-                <div className="h-1.5 w-full rounded-full bg-[#b3212d]" />
+              <div className="relative z-10 w-[132px] -rotate-3 overflow-hidden rounded-xl border border-[var(--t-card-border)] bg-[#fffdf8] p-2 shadow-[0_18px_36px_rgba(0,0,0,.28)]">
+                <div className="h-1.5 w-full rounded-full bg-[var(--t-primary)]" />
                 <div className="mt-2 space-y-1.5">
                   {MINI_FRAMES.map((gradient) => (
                     <div
                       key={gradient}
                       className={`grid aspect-[4/3] place-items-center rounded-md bg-gradient-to-br ${gradient}`}
                     >
-                      <Snowflake className="h-4 w-4 text-[#173f31]/30" />
+                      <Snowflake className="h-4 w-4 text-[var(--t-dark)]/30" />
                     </div>
                   ))}
                 </div>
-                <p className="font-display mt-1.5 text-[11px] font-bold text-[#173f31]">cl1ck</p>
+                <p className="font-display mt-1.5 text-[11px] font-bold text-[var(--t-dark)]">cl1ck</p>
               </div>
 
               <div className="relative z-10 mt-6">
                 <h3 className="font-display text-2xl font-bold leading-tight">
-                  Keep every merry strip safe.
+                  Keep every strip safe.
                 </h3>
-                <p className="mt-2 text-xs text-[#f6f0e5]/70">Saved privately for 30 days.</p>
+                <p className="mt-2 text-xs text-[var(--t-bg)]/70">Saved privately for 30 days.</p>
               </div>
             </div>
 
@@ -212,7 +212,7 @@ export function AuthBar() {
                 type="button"
                 aria-label="Close sign in dialog"
                 onClick={closeModal}
-                className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full text-lg font-bold text-[#5b6b60] transition hover:bg-[#f1eadc] hover:text-[#173f31]"
+                className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full text-lg font-bold text-[#5b6b60] transition hover:bg-[#f1eadc] hover:text-[var(--t-dark)]"
               >
                 ×
               </button>
@@ -224,7 +224,7 @@ export function AuthBar() {
               />
 
               {mode !== "forgot" && (
-                <div className="mt-5 grid grid-cols-2 rounded-full border border-[#e1d6c5] bg-[#f6f0e5] p-1">
+                <div className="mt-5 grid grid-cols-2 rounded-full border border-[var(--t-card-border)] bg-[var(--t-bg)] p-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -233,8 +233,8 @@ export function AuthBar() {
                     }}
                     className={`rounded-full py-1.5 text-xs font-extrabold transition ${
                       mode === "signin"
-                        ? "bg-[#1d6048] text-white shadow-sm"
-                        : "text-[#5b6b60] hover:text-[#173f31]"
+                        ? "bg-[var(--t-secondary)] text-white shadow-sm"
+                        : "text-[#5b6b60] hover:text-[var(--t-dark)]"
                     }`}
                   >
                     Sign in
@@ -247,8 +247,8 @@ export function AuthBar() {
                     }}
                     className={`rounded-full py-1.5 text-xs font-extrabold transition ${
                       mode === "signup"
-                        ? "bg-[#1d6048] text-white shadow-sm"
-                        : "text-[#5b6b60] hover:text-[#173f31]"
+                        ? "bg-[var(--t-secondary)] text-white shadow-sm"
+                        : "text-[#5b6b60] hover:text-[var(--t-dark)]"
                     }`}
                   >
                     Create account
@@ -256,7 +256,7 @@ export function AuthBar() {
                 </div>
               )}
 
-              <h2 className="font-display mt-5 text-2xl font-bold text-[#173f31]">
+              <h2 className="font-display mt-5 text-2xl font-bold text-[var(--t-dark)]">
                 {mode === "signin"
                   ? "Welcome back"
                   : mode === "signup"
@@ -265,7 +265,7 @@ export function AuthBar() {
               </h2>
               <p className="mt-1 text-xs text-[#69756c]">
                 {mode === "signin"
-                  ? "Sign in to view and save your holiday photo strips."
+                  ? "Sign in to view and save your photo strips."
                   : mode === "signup"
                     ? "Save your 4-cut strips privately and download anytime."
                     : "Enter your email and we will send a recovery link."}
@@ -279,7 +279,7 @@ export function AuthBar() {
                   placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full rounded-xl border border-[#d9cfbe] bg-white px-3.5 py-2.5 text-sm text-[#173f31] outline-none transition focus:border-[#1d6048] focus:ring-2 focus:ring-[#1d6048]/15"
+                  className="w-full rounded-xl border border-[var(--t-card-border)] bg-white px-3.5 py-2.5 text-sm text-[var(--t-dark)] outline-none transition focus:border-[var(--t-secondary)] focus:ring-2 focus:ring-[var(--t-secondary)]/15"
                 />
 
                 {mode !== "forgot" && (
@@ -295,12 +295,12 @@ export function AuthBar() {
                         }
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        className="w-full rounded-xl border border-[#d9cfbe] bg-white py-2.5 pl-3.5 pr-16 text-sm text-[#173f31] outline-none transition focus:border-[#1d6048] focus:ring-2 focus:ring-[#1d6048]/15"
+                        className="w-full rounded-xl border border-[var(--t-card-border)] bg-white py-2.5 pl-3.5 pr-16 text-sm text-[var(--t-dark)] outline-none transition focus:border-[var(--t-secondary)] focus:ring-2 focus:ring-[var(--t-secondary)]/15"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword((v) => !v)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#5b6b60] hover:text-[#173f31]"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#5b6b60] hover:text-[var(--t-dark)]"
                       >
                         {showPassword ? "Hide" : "Show"}
                       </button>
@@ -314,7 +314,7 @@ export function AuthBar() {
                         placeholder="Confirm password"
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
-                        className="w-full rounded-xl border border-[#d9cfbe] bg-white px-3.5 py-2.5 text-sm text-[#173f31] outline-none transition focus:border-[#1d6048] focus:ring-2 focus:ring-[#1d6048]/15"
+                        className="w-full rounded-xl border border-[var(--t-card-border)] bg-white px-3.5 py-2.5 text-sm text-[var(--t-dark)] outline-none transition focus:border-[var(--t-secondary)] focus:ring-2 focus:ring-[var(--t-secondary)]/15"
                       />
                     )}
                   </>
@@ -328,7 +328,7 @@ export function AuthBar() {
                         setMessage(null);
                         setMode("forgot");
                       }}
-                      className="text-[11px] font-semibold text-[#1d6048] hover:underline"
+                      className="text-[11px] font-semibold text-[var(--t-secondary)] hover:underline"
                     >
                       Forgot password?
                     </button>
@@ -340,8 +340,8 @@ export function AuthBar() {
                     role={message.kind === "error" ? "alert" : "status"}
                     className={`rounded-xl px-3 py-2 text-xs font-medium ${
                       message.kind === "error"
-                        ? "bg-[#b3212d]/10 text-[#8f1822]"
-                        : "bg-[#1d6048]/10 text-[#173f31]"
+                        ? "bg-[var(--t-primary)]/10 text-[#8f1822]"
+                        : "bg-[var(--t-secondary)]/10 text-[var(--t-dark)]"
                     }`}
                   >
                     {message.text}
@@ -351,7 +351,7 @@ export function AuthBar() {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full rounded-full bg-[#b3212d] py-3 text-sm font-extrabold text-white shadow-[0_8px_20px_rgba(132,25,35,.22)] transition hover:bg-[#9e1924] disabled:opacity-50"
+                  className="w-full rounded-full bg-[var(--t-primary)] py-3 text-sm font-extrabold text-white shadow-[0_8px_20px_rgba(132,25,35,.22)] transition hover:bg-[var(--t-primary)] disabled:opacity-50"
                 >
                   {busy
                     ? "Working..."
@@ -370,22 +370,22 @@ export function AuthBar() {
                     setMessage(null);
                     setMode("signin");
                   }}
-                  className="mt-3 text-center text-xs font-semibold text-[#5b6b60] hover:text-[#173f31]"
+                  className="mt-3 text-center text-xs font-semibold text-[#5b6b60] hover:text-[var(--t-dark)]"
                 >
                   ← Back to sign in
                 </button>
               )}
 
               <div className="my-4 flex items-center gap-3 text-[11px] text-[#8a8f84]">
-                <span className="h-px flex-1 bg-[#e1d6c5]" />
+                <span className="h-px flex-1 bg-[var(--t-card-border)]" />
                 <span>or</span>
-                <span className="h-px flex-1 bg-[#e1d6c5]" />
+                <span className="h-px flex-1 bg-[var(--t-card-border)]" />
               </div>
 
               <button
                 type="button"
                 onClick={closeModal}
-                className="w-full rounded-full border border-[#d9cfbe] py-2 text-xs font-bold text-[#486456] transition hover:bg-[#f6f0e5] hover:text-[#173f31]"
+                className="w-full rounded-full border border-[var(--t-card-border)] py-2 text-xs font-bold text-[#486456] transition hover:bg-[var(--t-bg)] hover:text-[var(--t-dark)]"
               >
                 Continue as guest
               </button>
@@ -405,7 +405,7 @@ export function AuthBar() {
           setMode("signin");
           setOpen(true);
         }}
-        className="rounded-full border border-[#1d6048] bg-[#1d6048] px-4 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#174f39] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1d6048] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f0e5]"
+        className="rounded-full border border-[var(--t-secondary)] bg-[var(--t-secondary)] px-4 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-[var(--t-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-secondary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--t-bg)]"
       >
         Sign in
       </button>

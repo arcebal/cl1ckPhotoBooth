@@ -208,7 +208,7 @@ export function AdminArchive() {
   return (
     <main className="relative min-h-screen overflow-hidden bg-[var(--t-bg)] text-[var(--t-text)]">
       <div className="theme-stripe pointer-events-none absolute inset-x-0 top-0 h-2" />
-      <Snowflake className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[#b11f2a]/7" />
+      <Snowflake className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[var(--t-primary)]/10" />
 
       <header className="relative z-40 mx-auto flex w-full max-w-[1200px] items-center justify-between px-5 pb-5 pt-7 sm:px-9">
         <Link href="/" className="flex items-center">
@@ -224,7 +224,7 @@ export function AdminArchive() {
       <section className="relative z-10 mx-auto w-full max-w-[1200px] px-5 pb-16 sm:px-9">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#b3212d]">
+            <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[var(--t-primary)]">
               Owner only
             </p>
             <h1 className="font-display mt-1 text-4xl font-semibold tracking-[-0.04em]">
@@ -239,7 +239,7 @@ export function AdminArchive() {
               type="button"
               disabled={sessions.length === 0 || busy}
               onClick={toggleAll}
-              className="rounded-xl border border-[#d9cfbe] bg-white/70 px-3.5 py-2 text-xs font-bold text-[#173f31] disabled:opacity-40"
+              className="rounded-xl border border-[var(--t-card-border)] bg-white/70 px-3.5 py-2 text-xs font-bold text-[var(--t-dark)] disabled:opacity-40"
             >
               {selected.size === sessions.length && sessions.length > 0 ? "Clear selection" : "Select all"}
             </button>
@@ -247,7 +247,7 @@ export function AdminArchive() {
               type="button"
               disabled={selected.size === 0 || busy}
               onClick={exportSelectedPdf}
-              className="rounded-xl bg-[#1d6048] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#174f39] disabled:opacity-40"
+              className="rounded-xl bg-[var(--t-secondary)] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[var(--t-secondary)] disabled:opacity-40"
             >
               {busy ? "Working..." : `Export PDF (${selected.size})`}
             </button>
@@ -256,7 +256,7 @@ export function AdminArchive() {
               disabled={selected.size === 0 || busy}
               onClick={deleteSelected}
               className={`rounded-xl px-4 py-2 text-xs font-extrabold text-white transition disabled:opacity-40 ${
-                confirmDelete ? "bg-[#7d151d]" : "bg-[#b3212d] hover:bg-[#9e1924]"
+                confirmDelete ? "bg-[#7d151d]" : "bg-[var(--t-primary)] hover:bg-[var(--t-primary)]"
               }`}
             >
               {confirmDelete ? `Confirm delete (${selected.size})` : `Delete (${selected.size})`}
@@ -269,8 +269,8 @@ export function AdminArchive() {
             role={status.kind === "error" ? "alert" : "status"}
             className={`mb-5 rounded-xl px-4 py-2.5 text-xs font-semibold ${
               status.kind === "error"
-                ? "bg-[#b3212d]/10 text-[#8f1822]"
-                : "bg-[#1d6048]/10 text-[#173f31]"
+                ? "bg-[var(--t-primary)]/10 text-[#8f1822]"
+                : "bg-[var(--t-secondary)]/10 text-[var(--t-dark)]"
             }`}
           >
             {status.text}
@@ -278,10 +278,10 @@ export function AdminArchive() {
         )}
 
         {/* Event Theme Manager */}
-        <div className="mb-6 rounded-2xl border border-[#d9cfbe] bg-[#fffdf8] p-5 shadow-sm">
+        <div className="mb-6 rounded-2xl border border-[var(--t-card-border)] bg-[#fffdf8] p-5 shadow-sm">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="font-display text-xl font-bold text-[#173f31]">Event theme</h2>
+              <h2 className="font-display text-xl font-bold text-[var(--t-dark)]">Event theme</h2>
               <p className="text-xs text-[#5b6b60]">
                 Switch the active holiday/event theme displayed on the landing page.
               </p>
@@ -302,8 +302,8 @@ export function AdminArchive() {
                   onClick={() => void changeTheme(theme.id)}
                   className={`flex flex-col items-start rounded-xl border-2 p-3 text-left transition disabled:opacity-50 ${
                     selected
-                      ? "border-[#1d6048] bg-[#f4faf6] shadow-sm"
-                      : "border-[#e2d8c8] bg-white hover:border-[#aab5a8]"
+                      ? "border-[var(--t-secondary)] bg-[#f4faf6] shadow-sm"
+                      : "border-[var(--t-card-border)] bg-white hover:border-[#aab5a8]"
                   }`}
                 >
                   <div className="flex items-center gap-1.5">
@@ -320,7 +320,7 @@ export function AdminArchive() {
                       style={{ backgroundColor: theme.accentGold }}
                     />
                   </div>
-                  <span className="mt-2 text-xs font-extrabold text-[#173f31]">
+                  <span className="mt-2 text-xs font-extrabold text-[var(--t-dark)]">
                     {theme.name}
                   </span>
                   <span className="text-[10px] text-[#69756c]">{theme.statusPill}</span>
@@ -331,11 +331,11 @@ export function AdminArchive() {
         </div>
 
         {loading ? (
-          <div className="rounded-2xl border border-[#d9cfbe] bg-white/60 p-10 text-center text-sm text-[#5b6b60]">
+          <div className="rounded-2xl border border-[var(--t-card-border)] bg-white/60 p-10 text-center text-sm text-[#5b6b60]">
             Loading sessions...
           </div>
         ) : sessions.length === 0 ? (
-          <div className="rounded-2xl border border-[#d9cfbe] bg-white/70 p-10 text-center text-sm text-[#5b6b60]">
+          <div className="rounded-2xl border border-[var(--t-card-border)] bg-white/70 p-10 text-center text-sm text-[#5b6b60]">
             No sessions saved yet.
           </div>
         ) : (
@@ -346,7 +346,7 @@ export function AdminArchive() {
                 <label
                   key={item.sessionId}
                   className={`block cursor-pointer overflow-hidden rounded-2xl border-2 bg-[#fffdf8] transition ${
-                    checked ? "border-[#1d6048] shadow-md" : "border-[#d9cfbe]"
+                    checked ? "border-[var(--t-secondary)] shadow-md" : "border-[var(--t-card-border)]"
                   }`}
                 >
                   <div className="relative aspect-[16/9] bg-[#e9e1d2]">
@@ -365,7 +365,7 @@ export function AdminArchive() {
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggle(item.sessionId)}
-                      className="absolute left-3 top-3 h-4 w-4 accent-[#1d6048]"
+                      className="absolute left-3 top-3 h-4 w-4 accent-[var(--t-secondary)]"
                     />
                   </div>
                   <div className="p-3.5">

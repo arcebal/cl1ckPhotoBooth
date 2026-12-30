@@ -96,7 +96,7 @@ export function BentoActions() {
     modalOpen && mounted
       ? createPortal(
           <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-[#102c23]/55 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-[var(--t-dark-soft)]/55 p-4 backdrop-blur-sm"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget) closeModal();
             }}
@@ -108,14 +108,14 @@ export function BentoActions() {
               className="grid max-h-[90vh] w-full max-w-[780px] overflow-y-auto rounded-[28px] border border-white/60 bg-[#fffdf8] shadow-[0_32px_90px_rgba(16,44,35,.34)] md:grid-cols-[0.88fr_1.12fr]"
             >
               {/* Left festive evergreen panel matching Sign-in modal */}
-              <div className="relative hidden flex-col items-center justify-between overflow-hidden bg-[#173f31] px-8 py-9 text-center text-[#f6f0e5] md:flex">
-                <div className="pointer-events-none absolute inset-x-0 top-0 h-2 bg-[repeating-linear-gradient(90deg,#b11f2a_0_28px,#f6f0e5_28px_36px,#1d6048_36px_64px,#f6f0e5_64px_72px)]" />
-                <Snowflake className="pointer-events-none absolute -left-8 top-12 h-32 w-32 rotate-12 text-[#f0ca61]/10" />
+              <div className="relative hidden flex-col items-center justify-between overflow-hidden bg-[var(--t-dark)] px-8 py-9 text-center text-[var(--t-bg)] md:flex">
+                <div className="theme-stripe pointer-events-none absolute inset-x-0 top-0 h-2" />
+                <Snowflake className="pointer-events-none absolute -left-8 top-12 h-32 w-32 rotate-12 text-[var(--t-gold)]/10" />
                 <Snowflake className="pointer-events-none absolute -right-10 bottom-8 h-36 w-36 text-white/10" />
 
-                <div className="relative z-10 w-full max-w-[210px] rounded-2xl border border-white/15 bg-[#1d4c3b]/80 p-3 shadow-[0_18px_36px_rgba(0,0,0,.28)]">
-                  <div className="mb-2 flex items-center justify-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-[#f0ca61]">
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#f0ca61]" />
+                <div className="relative z-10 w-full max-w-[210px] rounded-2xl border border-white/15 bg-[var(--t-dark-soft)]/80 p-3 shadow-[0_18px_36px_rgba(0,0,0,.28)]">
+                  <div className="mb-2 flex items-center justify-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-[var(--t-gold)]">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--t-gold)]" />
                     Live room sync
                   </div>
                   <div
@@ -123,14 +123,14 @@ export function BentoActions() {
                       selectedMode === "group" ? "grid-cols-3" : "grid-cols-2"
                     }`}
                   >
-                    <div className="grid aspect-[3/4] place-items-center rounded-xl bg-gradient-to-br from-[#2b624f] to-[#173f31] text-white/90">
+                    <div className="grid aspect-[3/4] place-items-center rounded-xl bg-gradient-to-br from-[#2b624f] to-[var(--t-dark)] text-white/90">
                       <PeopleIcon count={1} />
                     </div>
-                    <div className="grid aspect-[3/4] place-items-center rounded-xl bg-gradient-to-br from-[#3d725f] to-[#1d4c3b] text-[#f0ca61]">
+                    <div className="grid aspect-[3/4] place-items-center rounded-xl bg-gradient-to-br from-[#3d725f] to-[var(--t-dark-soft)] text-[var(--t-gold)]">
                       <PeopleIcon count={1} />
                     </div>
                     {selectedMode === "group" && (
-                      <div className="anim-stamp-in grid aspect-[3/4] place-items-center rounded-xl bg-gradient-to-br from-[#4d826e] to-[#1d4c3b] text-white/90">
+                      <div className="anim-stamp-in grid aspect-[3/4] place-items-center rounded-xl bg-gradient-to-br from-[#4d826e] to-[var(--t-dark-soft)] text-white/90">
                         <PeopleIcon count={1} />
                       </div>
                     )}
@@ -141,7 +141,7 @@ export function BentoActions() {
                   <h3 className="font-display text-2xl font-bold leading-tight">
                     Snap together from anywhere.
                   </h3>
-                  <p className="mt-2 text-xs text-[#f6f0e5]/70">
+                  <p className="mt-2 text-xs text-[var(--t-bg)]/70">
                     Share one link. Everyone gets the strip.
                   </p>
                 </div>
@@ -153,7 +153,7 @@ export function BentoActions() {
                   type="button"
                   aria-label="Close live booth dialog"
                   onClick={closeModal}
-                  className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full text-lg font-bold text-[#5b6b60] transition hover:bg-[#f1eadc] hover:text-[#173f31]"
+                  className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full text-lg font-bold text-[#5b6b60] transition hover:bg-[#f1eadc] hover:text-[var(--t-dark)]"
                 >
                   ×
                 </button>
@@ -164,7 +164,7 @@ export function BentoActions() {
                   className="h-9 w-auto self-start object-contain"
                 />
 
-                <h2 className="font-display mt-4 text-2xl font-bold text-[#173f31]">
+                <h2 className="font-display mt-4 text-2xl font-bold text-[var(--t-dark)]">
                   {selectedMode
                     ? `${selectedMode === "duo" ? "Duo" : "Group"} booth ready`
                     : "Choose your live room"}
@@ -190,36 +190,36 @@ export function BentoActions() {
                           isSelected
                             ? `${
                                 isDuo
-                                  ? "border-[#b3212d] bg-[#fffaf7] -rotate-2 shadow-[0_14px_30px_rgba(179,33,45,.2)] focus-visible:ring-[#b3212d]"
-                                  : "border-[#1d6048] bg-[#f4faf6] rotate-2 shadow-[0_14px_30px_rgba(29,96,72,.2)] focus-visible:ring-[#1d6048]"
-                              } scale-[1.03] ring-2 ring-[#f0ca61]/60`
+                                  ? "border-[var(--t-primary)] bg-[#fffaf7] -rotate-2 shadow-[0_14px_30px_rgba(179,33,45,.2)] focus-visible:ring-[var(--t-primary)]"
+                                  : "border-[var(--t-secondary)] bg-[#f4faf6] rotate-2 shadow-[0_14px_30px_rgba(29,96,72,.2)] focus-visible:ring-[var(--t-secondary)]"
+                              } scale-[1.03] ring-2 ring-[var(--t-gold)]/60`
                             : isDimmed
-                              ? "scale-95 border-[#e2d8c8] bg-white/70 opacity-55 hover:scale-100 hover:opacity-90"
-                              : `border-[#e2d8c8] bg-white hover:-translate-y-0.5 hover:shadow-md ${
+                              ? "scale-95 border-[var(--t-card-border)] bg-white/70 opacity-55 hover:scale-100 hover:opacity-90"
+                              : `border-[var(--t-card-border)] bg-white hover:-translate-y-0.5 hover:shadow-md ${
                                   isDuo
-                                    ? "hover:border-[#b3212d] focus-visible:ring-[#b3212d]"
-                                    : "hover:border-[#1d6048] focus-visible:ring-[#1d6048]"
+                                    ? "hover:border-[var(--t-primary)] focus-visible:ring-[var(--t-primary)]"
+                                    : "hover:border-[var(--t-secondary)] focus-visible:ring-[var(--t-secondary)]"
                                 }`
                         }`}
                       >
                         {isSelected && (
                           <>
-                            <span className="anim-stamp-in absolute -right-2 -top-2.5 z-10 rounded-full bg-[#f0ca61] px-2.5 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.08em] text-[#173f31] shadow-md">
+                            <span className="anim-stamp-in absolute -right-2 -top-2.5 z-10 rounded-full bg-[var(--t-gold)] px-2.5 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.08em] text-[var(--t-dark)] shadow-md">
                               Selected ✓
                             </span>
                             <span
                               key={`sp1-${item}-${roomCode}`}
-                              className="anim-sparkle-pop pointer-events-none absolute -left-1.5 -top-1.5 h-2.5 w-2.5 rounded-full bg-[#f0ca61]"
+                              className="anim-sparkle-pop pointer-events-none absolute -left-1.5 -top-1.5 h-2.5 w-2.5 rounded-full bg-[var(--t-gold)]"
                             />
                             <span
                               key={`sp2-${item}-${roomCode}`}
                               style={{ animationDelay: "90ms" }}
-                              className="anim-sparkle-pop pointer-events-none absolute -bottom-1.5 -right-1 h-2 w-2 rounded-full bg-[#b3212d]"
+                              className="anim-sparkle-pop pointer-events-none absolute -bottom-1.5 -right-1 h-2 w-2 rounded-full bg-[var(--t-primary)]"
                             />
                             <span
                               key={`sp3-${item}-${roomCode}`}
                               style={{ animationDelay: "140ms" }}
-                              className="anim-sparkle-pop pointer-events-none absolute -bottom-1 left-3 h-1.5 w-1.5 rounded-full bg-[#1d6048]"
+                              className="anim-sparkle-pop pointer-events-none absolute -bottom-1 left-3 h-1.5 w-1.5 rounded-full bg-[var(--t-secondary)]"
                             />
                           </>
                         )}
@@ -228,16 +228,16 @@ export function BentoActions() {
                           className={`grid h-11 w-11 place-items-center rounded-2xl transition ${
                             isSelected
                               ? isDuo
-                                ? "bg-[#b3212d] text-white"
-                                : "bg-[#1d6048] text-white"
+                                ? "bg-[var(--t-primary)] text-white"
+                                : "bg-[var(--t-secondary)] text-white"
                               : isDuo
-                                ? "bg-[#b3212d]/12 text-[#b3212d] group-hover:bg-[#b3212d] group-hover:text-white"
-                                : "bg-[#1d6048]/12 text-[#1d6048] group-hover:bg-[#1d6048] group-hover:text-white"
+                                ? "bg-[var(--t-primary)]/12 text-[var(--t-primary)] group-hover:bg-[var(--t-primary)] group-hover:text-white"
+                                : "bg-[var(--t-secondary)]/12 text-[var(--t-secondary)] group-hover:bg-[var(--t-secondary)] group-hover:text-white"
                           }`}
                         >
                           <PeopleIcon count={isDuo ? 2 : 3} />
                         </span>
-                        <span className="font-display mt-2.5 text-lg font-bold text-[#173f31]">
+                        <span className="font-display mt-2.5 text-lg font-bold text-[var(--t-dark)]">
                           {isDuo ? "Duo" : "Group"}
                         </span>
                         <span className="mt-0.5 text-[10px] leading-4 text-[#69756c]">
@@ -253,7 +253,7 @@ export function BentoActions() {
                   <form key={selectedMode} onSubmit={handleStartBooth} className="mt-5 space-y-2.5">
                     <div
                       style={{ animationDelay: "40ms" }}
-                      className="anim-stagger-rise flex items-center gap-2 rounded-xl bg-[#173f31] p-2 text-left shadow-sm"
+                      className="anim-stagger-rise flex items-center gap-2 rounded-xl bg-[var(--t-dark)] p-2 text-left shadow-sm"
                     >
                       <span className="min-w-0 flex-1 truncate px-2 text-[11px] font-medium text-white/90">
                         {inviteUrl}
@@ -261,7 +261,7 @@ export function BentoActions() {
                       <button
                         type="button"
                         onClick={copyInvite}
-                        className="shrink-0 rounded-lg bg-[#f0ca61] px-3 py-1.5 text-[11px] font-extrabold text-[#173f31] transition hover:bg-[#f5d87e]"
+                        className="shrink-0 rounded-lg bg-[var(--t-gold)] px-3 py-1.5 text-[11px] font-extrabold text-[var(--t-dark)] transition hover:bg-[var(--t-gold)]"
                       >
                         {copied ? "Copied ✓" : "Copy"}
                       </button>
@@ -275,13 +275,13 @@ export function BentoActions() {
                       value={hostName}
                       onChange={(e) => setHostName(e.target.value)}
                       style={{ animationDelay: "100ms" }}
-                      className="anim-stagger-rise w-full rounded-xl border border-[#d9cfbe] bg-white px-3.5 py-2.5 text-sm text-[#173f31] outline-none transition focus:border-[#1d6048] focus:ring-2 focus:ring-[#1d6048]/15"
+                      className="anim-stagger-rise w-full rounded-xl border border-[var(--t-card-border)] bg-white px-3.5 py-2.5 text-sm text-[var(--t-dark)] outline-none transition focus:border-[var(--t-secondary)] focus:ring-2 focus:ring-[var(--t-secondary)]/15"
                     />
 
                     <button
                       type="submit"
                       style={{ animationDelay: "160ms" }}
-                      className="anim-stagger-rise w-full rounded-full bg-[#b3212d] py-3 text-sm font-extrabold text-white shadow-[0_8px_20px_rgba(132,25,35,.22)] transition hover:bg-[#9e1924]"
+                      className="anim-stagger-rise w-full rounded-full bg-[var(--t-primary)] py-3 text-sm font-extrabold text-white shadow-[0_8px_20px_rgba(132,25,35,.22)] transition hover:bg-[var(--t-primary)]"
                     >
                       Start booth →
                     </button>
@@ -291,7 +291,7 @@ export function BentoActions() {
                 <button
                   type="button"
                   onClick={closeModal}
-                  className="mt-4 w-full rounded-full border border-[#d9cfbe] py-2 text-xs font-bold text-[#486456] transition hover:bg-[#f6f0e5] hover:text-[#173f31]"
+                  className="mt-4 w-full rounded-full border border-[var(--t-card-border)] py-2 text-xs font-bold text-[#486456] transition hover:bg-[var(--t-bg)] hover:text-[var(--t-dark)]"
                 >
                   Cancel
                 </button>
@@ -324,7 +324,7 @@ export function BentoActions() {
       {/* Pill-shaped room code join input matching requested style */}
       <form
         onSubmit={handleJoin}
-        className="flex w-full max-w-sm items-center gap-1.5 rounded-full border border-[#d9cfbe] bg-white p-1.5 shadow-[0_6px_18px_rgba(58,60,42,.06)]"
+        className="flex w-full max-w-sm items-center gap-1.5 rounded-full border border-[var(--t-card-border)] bg-white p-1.5 shadow-[0_6px_18px_rgba(58,60,42,.06)]"
       >
         <input
           type="text"
@@ -336,7 +336,7 @@ export function BentoActions() {
           placeholder="Join with room code"
           aria-label="Join with room code"
           maxLength={16}
-          className="min-w-0 flex-1 bg-transparent px-4 py-1.5 text-sm font-medium text-[#173f31] placeholder:text-[#8a8f84] outline-none"
+          className="min-w-0 flex-1 bg-transparent px-4 py-1.5 text-sm font-medium text-[var(--t-dark)] placeholder:text-[#8a8f84] outline-none"
         />
         <button
           type="submit"
@@ -346,7 +346,7 @@ export function BentoActions() {
         </button>
       </form>
       {error && (
-        <p role="alert" className="-mt-1.5 px-2 text-[11px] font-semibold text-[#b3212d]">
+        <p role="alert" className="-mt-1.5 px-2 text-[11px] font-semibold text-[var(--t-primary)]">
           {error}
         </p>
       )}

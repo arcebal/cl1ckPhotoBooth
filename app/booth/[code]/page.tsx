@@ -27,7 +27,7 @@ interface Tile {
 }
 
 const BACKDROPS = [
-  { id: "none", label: "None", css: "none", canvasA: "#173f31", canvasB: "#173f31" },
+  { id: "none", label: "None", css: "none", canvasA: "var(--t-dark)", canvasB: "var(--t-dark)" },
   {
     id: "snowy",
     label: "Snowy",
@@ -38,16 +38,16 @@ const BACKDROPS = [
   {
     id: "hearth",
     label: "Hearth",
-    css: "linear-gradient(145deg, #6e1f27 0%, #a0322b 55%, #d4a940 100%)",
+    css: "linear-gradient(145deg, #6e1f27 0%, #a0322b 55%, var(--t-gold) 100%)",
     canvasA: "#6e1f27",
-    canvasB: "#d4a940",
+    canvasB: "var(--t-gold)",
   },
   {
     id: "starry",
     label: "Starry",
-    css: "linear-gradient(160deg, #0d2233 0%, #173f31 60%, #244b3e 100%)",
+    css: "linear-gradient(160deg, #0d2233 0%, var(--t-dark) 60%, var(--t-dark-soft) 100%)",
     canvasA: "#0d2233",
-    canvasB: "#244b3e",
+    canvasB: "var(--t-dark-soft)",
   },
 ] as const;
 
@@ -606,7 +606,7 @@ export default function BoothRoomPage() {
       grad.addColorStop(1, activeBackdrop.canvasB);
       ctx.fillStyle = grad;
     } else {
-      ctx.fillStyle = "#173f31";
+      ctx.fillStyle = "var(--t-dark)";
     }
     ctx.fillRect(0, 0, W, H);
 
@@ -696,13 +696,13 @@ export default function BoothRoomPage() {
           />
         </Link>
         <div className="flex items-center gap-2">
-          <span className="max-w-[130px] truncate rounded-full border border-[#d9cfbe] bg-white/60 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[#5f705f] sm:max-w-none">
+          <span className="max-w-[130px] truncate rounded-full border border-[var(--t-card-border)] bg-white/60 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[#5f705f] sm:max-w-none">
             Code: {roomCode}
           </span>
           <button
             type="button"
             onClick={copyLink}
-            className="rounded-full border border-[#1d6048] bg-[#1d6048] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#174f39]"
+            className="rounded-full border border-[var(--t-secondary)] bg-[var(--t-secondary)] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[var(--t-secondary)]"
           >
             Copy link
           </button>
@@ -715,7 +715,7 @@ export default function BoothRoomPage() {
           {!connected ? (
             autoStart ? (
               <div className="mx-auto flex max-w-md flex-col items-center justify-center py-20 text-center text-white">
-                <span className="inline-block rounded-full bg-[#f0ca61]/20 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#f0ca61]">
+                <span className="inline-block rounded-full bg-[var(--t-gold)]/20 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[var(--t-gold)]">
                   {roomMode} booth ·{" "}
                   {hasLeft
                     ? "Session ended"
@@ -742,7 +742,7 @@ export default function BoothRoomPage() {
                     <button
                       type="button"
                       onClick={() => void connectToRoom(displayName || initialName)}
-                      className="rounded-full bg-[#b3212d] px-6 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#9e1924]"
+                      className="rounded-full bg-[var(--t-primary)] px-6 py-2.5 text-xs font-extrabold text-white transition hover:bg-[var(--t-primary)]"
                     >
                       {hasLeft ? "Rejoin booth" : "Try again"}
                     </button>
@@ -755,13 +755,13 @@ export default function BoothRoomPage() {
                   </div>
                 ) : (
                   <div className="mt-6 h-2 w-32 overflow-hidden rounded-full bg-white/15">
-                    <div className="h-full w-1/2 animate-pulse rounded-full bg-[#f0ca61]" />
+                    <div className="h-full w-1/2 animate-pulse rounded-full bg-[var(--t-gold)]" />
                   </div>
                 )}
               </div>
             ) : (
             <form onSubmit={joinRoom} className="mx-auto max-w-md py-8 text-center text-white">
-              <span className="inline-block rounded-full bg-[#f0ca61]/20 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#f0ca61]">
+              <span className="inline-block rounded-full bg-[var(--t-gold)]/20 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[var(--t-gold)]">
                 {isHost ? `You're the host · ${roomMode}` : "Invited guest"}
               </span>
               <h1 className="font-display mt-3 text-3xl font-bold">
@@ -774,14 +774,14 @@ export default function BoothRoomPage() {
               </p>
 
               {isHost && (
-                <div className="mt-5 flex items-center gap-2 rounded-xl border border-white/15 bg-[#102c23] p-2 text-left">
+                <div className="mt-5 flex items-center gap-2 rounded-xl border border-white/15 bg-[var(--t-dark-soft)] p-2 text-left">
                   <span className="min-w-0 flex-1 truncate px-2 text-[11px] font-medium text-white/80">
                     {inviteUrl}
                   </span>
                   <button
                     type="button"
                     onClick={copyLink}
-                    className="shrink-0 rounded-lg bg-[#f0ca61] px-3 py-1.5 text-[11px] font-extrabold text-[#173f31] transition hover:bg-[#f5d87e]"
+                    className="shrink-0 rounded-lg bg-[var(--t-gold)] px-3 py-1.5 text-[11px] font-extrabold text-[var(--t-dark)] transition hover:bg-[var(--t-gold)]"
                   >
                     Copy
                   </button>
@@ -795,12 +795,12 @@ export default function BoothRoomPage() {
                 placeholder={isHost ? "Your name (host)" : "Your name"}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                className="mt-4 w-full rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/45 outline-none focus:border-[#f0ca61]"
+                className="mt-4 w-full rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/45 outline-none focus:border-[var(--t-gold)]"
               />
               <button
                 type="submit"
                 disabled={connecting}
-                className="mt-3 w-full rounded-xl bg-[#b3212d] py-3 text-sm font-extrabold text-white transition hover:bg-[#9e1924] disabled:opacity-50"
+                className="mt-3 w-full rounded-xl bg-[var(--t-primary)] py-3 text-sm font-extrabold text-white transition hover:bg-[var(--t-primary)] disabled:opacity-50"
               >
                 {connecting ? "Connecting..." : isHost ? "Start booth" : "Join booth"}
               </button>
@@ -811,7 +811,7 @@ export default function BoothRoomPage() {
                     className={`rounded-xl px-3 py-2 text-xs ${
                       feedback.kind === "error"
                         ? "bg-[#7d2529]/75 text-white"
-                        : "bg-[#244b3e] text-[#f0ca61]"
+                        : "bg-[var(--t-dark-soft)] text-[var(--t-gold)]"
                     }`}
                   >
                     {feedback.text}
@@ -841,7 +841,7 @@ export default function BoothRoomPage() {
 
               <div className="grid gap-3 sm:gap-4 md:grid-cols-[minmax(0,1fr)_124px]">
                 <div
-                  className="relative aspect-[4/3] overflow-hidden rounded-[18px] bg-[#102c23]"
+                  className="relative aspect-[4/3] overflow-hidden rounded-[18px] bg-[var(--t-dark-soft)]"
                   style={
                     activeBackdrop.id !== "none" ? { background: activeBackdrop.css } : undefined
                   }
@@ -868,14 +868,14 @@ export default function BoothRoomPage() {
                           className={`h-full w-full object-cover ${tile.isLocal ? "scale-x-[-1]" : ""}`}
                           style={{ filter: activeFilter.css }}
                         />
-                        <span className="absolute bottom-2.5 left-2.5 rounded-full bg-[#102c23]/75 px-2.5 py-0.5 text-[10px] font-semibold text-white">
+                        <span className="absolute bottom-2.5 left-2.5 rounded-full bg-[var(--t-dark-soft)]/75 px-2.5 py-0.5 text-[10px] font-semibold text-white">
                           {tile.label}
                         </span>
                       </div>
                     ))}
                   </div>
                   {previewSlot !== null && photos[previewSlot] && (
-                    <div className="absolute inset-0 z-10 bg-[#102c23]">
+                    <div className="absolute inset-0 z-10 bg-[var(--t-dark-soft)]">
                       <img
                         src={photos[previewSlot]!}
                         alt={`Preview shot ${previewSlot + 1}`}
@@ -885,18 +885,18 @@ export default function BoothRoomPage() {
                       <button
                         type="button"
                         onClick={() => setPreviewSlot(null)}
-                        className="absolute right-3 top-3 rounded-full bg-[#102c23]/85 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur transition hover:bg-[#173f31]"
+                        className="absolute right-3 top-3 rounded-full bg-[var(--t-dark-soft)]/85 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur transition hover:bg-[var(--t-dark)]"
                       >
                         Back to live
                       </button>
-                      <span className="absolute bottom-3 left-3 rounded-full bg-[#102c23]/80 px-3 py-1 text-[10px] font-semibold text-[#f0ca61]">
+                      <span className="absolute bottom-3 left-3 rounded-full bg-[var(--t-dark-soft)]/80 px-3 py-1 text-[10px] font-semibold text-[var(--t-gold)]">
                         Shot {previewSlot + 1} preview
                       </span>
                     </div>
                   )}
                   {countdown !== null && (
-                    <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-[#102c23]/45 backdrop-blur-[2px]">
-                      <span className="font-display text-8xl font-bold text-[#f0ca61] drop-shadow-lg">
+                    <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-[var(--t-dark-soft)]/45 backdrop-blur-[2px]">
+                      <span className="font-display text-8xl font-bold text-[var(--t-gold)] drop-shadow-lg">
                         {countdown}
                       </span>
                     </div>
@@ -914,9 +914,9 @@ export default function BoothRoomPage() {
                         onClick={() => selectShot(index)}
                         className={`h-full w-full overflow-hidden rounded-xl border-2 transition ${
                           previewSlot === index
-                            ? "border-[#f0ca61] ring-2 ring-[#f0ca61]/40"
+                            ? "border-[var(--t-gold)] ring-2 ring-[var(--t-gold)]/40"
                             : index === activeShot
-                              ? "border-[#f0ca61] shadow-[0_0_0_2px_rgba(240,202,97,.2)]"
+                              ? "border-[var(--t-gold)] shadow-[0_0_0_2px_rgba(240,202,97,.2)]"
                               : "border-white/10 opacity-75 hover:opacity-100"
                         }`}
                       >
@@ -928,7 +928,7 @@ export default function BoothRoomPage() {
                             style={{ filter: activeFilter.css }}
                           />
                         ) : (
-                          <span className="grid h-full w-full place-items-center bg-[#244b3e] text-xs font-bold text-white/55">
+                          <span className="grid h-full w-full place-items-center bg-[var(--t-dark-soft)] text-xs font-bold text-white/55">
                             {String(index + 1).padStart(2, "0")}
                           </span>
                         )}
@@ -938,7 +938,7 @@ export default function BoothRoomPage() {
                           type="button"
                           aria-label={`Clear shot ${index + 1}`}
                           onClick={() => clearShot(index)}
-                          className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-[#102c23]/85 text-[11px] font-bold text-white opacity-90 transition hover:bg-[#b3212d] sm:opacity-0 sm:group-hover:opacity-100"
+                          className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-[var(--t-dark-soft)]/85 text-[11px] font-bold text-white opacity-90 transition hover:bg-[var(--t-primary)] sm:opacity-0 sm:group-hover:opacity-100"
                         >
                           ×
                         </button>
@@ -962,7 +962,7 @@ export default function BoothRoomPage() {
                       onClick={() => selectFilter(i)}
                       className={`rounded-full border px-3 py-1 text-[11px] font-bold transition disabled:opacity-45 ${
                         i === filterIndex
-                          ? "border-[#f0ca61] bg-[#f0ca61] text-[#173f31]"
+                          ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
                           : "border-white/20 text-white/65 hover:text-white"
                       }`}
                     >
@@ -976,7 +976,7 @@ export default function BoothRoomPage() {
                     onClick={toggleTimer}
                     className={`rounded-full border px-3 py-1 text-[11px] font-bold transition disabled:opacity-45 ${
                       timerEnabled
-                        ? "border-[#f0ca61] bg-[#f0ca61] text-[#173f31]"
+                        ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
                         : "border-white/20 text-white/65 hover:text-white"
                     }`}
                   >
@@ -1008,7 +1008,7 @@ export default function BoothRoomPage() {
                       onClick={() => selectBackdrop(bg.id)}
                       className={`rounded-full border px-3 py-1 text-[11px] font-bold transition disabled:opacity-45 ${
                         bg.id === backdropId
-                          ? "border-[#f0ca61] bg-[#f0ca61] text-[#173f31]"
+                          ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
                           : "border-white/20 text-white/65 hover:text-white"
                       }`}
                     >
@@ -1023,7 +1023,7 @@ export default function BoothRoomPage() {
                     onClick={toggleHostLock}
                     className={`rounded-full border px-3 py-1 text-[11px] font-bold transition ${
                       hostLock
-                        ? "border-[#b3212d] bg-[#b3212d] text-white"
+                        ? "border-[var(--t-primary)] bg-[var(--t-primary)] text-white"
                         : "border-white/20 text-white/65 hover:text-white"
                     }`}
                   >
@@ -1031,7 +1031,7 @@ export default function BoothRoomPage() {
                   </button>
                 ) : (
                   controlsLocked && (
-                    <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-[#f0ca61]">
+                    <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-[var(--t-gold)]">
                       Host is controlling
                     </span>
                   )
@@ -1044,7 +1044,7 @@ export default function BoothRoomPage() {
                   className={`mt-3 rounded-xl px-3 py-2 text-center text-xs ${
                     feedback.kind === "error"
                       ? "bg-[#7d2529]/75 text-white"
-                      : "bg-[#244b3e] text-[#f0ca61]"
+                      : "bg-[var(--t-dark-soft)] text-[var(--t-gold)]"
                   }`}
                 >
                   {feedback.text}
@@ -1055,7 +1055,7 @@ export default function BoothRoomPage() {
                 type="button"
                 disabled={countdown !== null || controlsLocked}
                 onClick={handleShutter}
-                className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#b3212d] text-sm font-extrabold text-white transition hover:bg-[#9e1924] disabled:opacity-55"
+                className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--t-primary)] text-sm font-extrabold text-white transition hover:bg-[var(--t-primary)] disabled:opacity-55"
               >
                 <CameraIcon className="h-5 w-5" />
                 {countdown !== null
@@ -1077,7 +1077,7 @@ export default function BoothRoomPage() {
                       key={index}
                       className={`h-1.5 rounded-full transition-all ${
                         photo
-                          ? "w-5 bg-[#f0ca61]"
+                          ? "w-5 bg-[var(--t-gold)]"
                           : index === activeShot
                             ? "w-5 bg-white/55"
                             : "w-1.5 bg-white/20"
@@ -1092,7 +1092,7 @@ export default function BoothRoomPage() {
                   type="button"
                   disabled={controlsLocked}
                   onClick={() => changePhase("preview")}
-                  className="anim-stagger-rise mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#f0ca61] px-4 text-sm font-extrabold text-[#173f31] shadow-[0_10px_24px_rgba(240,202,97,.25)] transition hover:bg-[#f5d87e] disabled:opacity-55"
+                  className="anim-stagger-rise mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--t-gold)] px-4 text-sm font-extrabold text-[var(--t-dark)] shadow-[0_10px_24px_rgba(240,202,97,.25)] transition hover:bg-[var(--t-gold)] disabled:opacity-55"
                 >
                   {controlsLocked ? "Waiting for host to open preview..." : "Preview strip & export →"}
                 </button>
@@ -1109,7 +1109,7 @@ export default function BoothRoomPage() {
                 >
                   ← Back to shots
                 </button>
-                <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#f0ca61]">
+                <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--t-gold)]">
                   Approve &amp; export strip
                 </span>
               </div>
@@ -1119,7 +1119,7 @@ export default function BoothRoomPage() {
                       className="flex h-[380px] items-center justify-center overflow-hidden rounded-[18px] p-5 sm:h-[420px]"
                       style={{
                         background:
-                          "radial-gradient(circle at 50% 42%, rgba(240,202,97,0.14), transparent 60%), #102c23",
+                          "radial-gradient(circle at 50% 42%, rgba(240,202,97,0.14), transparent 60%), var(--t-dark-soft)",
                       }}
                     >
                       {stripPreviewUrl ? (
@@ -1133,7 +1133,7 @@ export default function BoothRoomPage() {
                       )}
                     </div>
 
-                    <div className="flex flex-col justify-between gap-4 rounded-[18px] bg-[#133328] p-4">
+                    <div className="flex flex-col justify-between gap-4 rounded-[18px] bg-[var(--t-dark-soft)] p-4">
                       <div className="space-y-4">
                         <div>
                           <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white/55">
@@ -1151,13 +1151,13 @@ export default function BoothRoomPage() {
                                   onClick={() => selectDesign(design.id)}
                                   className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold transition disabled:opacity-45 ${
                                     selected
-                                      ? "border-[#f0ca61] bg-[#f0ca61] text-[#173f31]"
+                                      ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
                                       : "border-white/20 text-white/70 hover:border-white/40 hover:text-white"
                                   }`}
                                 >
                                   <span
                                     className={`h-2.5 w-2.5 rounded-full border ${
-                                      selected ? "border-[#173f31]/40" : "border-white/50"
+                                      selected ? "border-[var(--t-dark)]/40" : "border-white/50"
                                     }`}
                                     style={{ backgroundColor: design.background }}
                                   />
@@ -1182,7 +1182,7 @@ export default function BoothRoomPage() {
                                 onClick={() => selectFilter(i)}
                                 className={`rounded-full border px-3 py-1 text-[11px] font-bold transition disabled:opacity-45 ${
                                   i === filterIndex
-                                    ? "border-[#f0ca61] bg-[#f0ca61] text-[#173f31]"
+                                    ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
                                     : "border-white/20 text-white/70 hover:border-white/40 hover:text-white"
                                 }`}
                               >
@@ -1202,7 +1202,7 @@ export default function BoothRoomPage() {
                             type="button"
                             disabled={exporting}
                             onClick={() => runExport("jpeg")}
-                            className="min-h-11 rounded-xl bg-[#1d6048] px-3 text-xs font-extrabold text-white transition hover:bg-[#174f39] disabled:opacity-50"
+                            className="min-h-11 rounded-xl bg-[var(--t-secondary)] px-3 text-xs font-extrabold text-white transition hover:bg-[var(--t-secondary)] disabled:opacity-50"
                           >
                             {exporting ? "Working..." : "Save JPEG"}
                           </button>
@@ -1210,7 +1210,7 @@ export default function BoothRoomPage() {
                             type="button"
                             disabled={exporting}
                             onClick={() => runExport("pdf")}
-                            className="min-h-11 rounded-xl bg-[#b3212d] px-3 text-xs font-extrabold text-white transition hover:bg-[#9e1924] disabled:opacity-50"
+                            className="min-h-11 rounded-xl bg-[var(--t-primary)] px-3 text-xs font-extrabold text-white transition hover:bg-[var(--t-primary)] disabled:opacity-50"
                           >
                             {exporting ? "Working..." : "Save PDF"}
                           </button>
@@ -1226,7 +1226,7 @@ export default function BoothRoomPage() {
                             type="button"
                             disabled={exporting}
                             onClick={() => runExport("cloud")}
-                            className="min-h-11 rounded-xl border border-[#f0ca61]/60 bg-[#f0ca61]/15 px-3 text-xs font-extrabold text-[#f0ca61] transition hover:bg-[#f0ca61]/25 disabled:opacity-50"
+                            className="min-h-11 rounded-xl border border-[var(--t-gold)]/60 bg-[var(--t-gold)]/15 px-3 text-xs font-extrabold text-[var(--t-gold)] transition hover:bg-[var(--t-gold)]/25 disabled:opacity-50"
                           >
                             {exporting ? "Working..." : "Save to cloud"}
                           </button>

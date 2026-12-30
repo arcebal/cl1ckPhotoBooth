@@ -276,8 +276,8 @@ export default function SoloBoothPage() {
   return (
     <main className="relative min-h-screen overflow-hidden bg-[var(--t-bg)] text-[var(--t-text)]">
       <div className="theme-stripe pointer-events-none absolute inset-x-0 top-0 h-2" />
-      <Snowflake className="pointer-events-none absolute -left-10 top-24 h-40 w-40 rotate-12 text-[#1d6048]/8" />
-      <Snowflake className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[#b11f2a]/7" />
+      <Snowflake className="pointer-events-none absolute -left-10 top-24 h-40 w-40 rotate-12 text-[var(--t-secondary)]/8" />
+      <Snowflake className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[var(--t-primary)]/10" />
 
       <header className="relative z-40 mx-auto flex w-full max-w-[1160px] items-center justify-between px-5 pb-5 pt-7 sm:px-9">
         <Link href="/" className="flex items-center">
@@ -288,7 +288,7 @@ export default function SoloBoothPage() {
           />
         </Link>
         <div className="flex items-center gap-3">
-          <span className="hidden rounded-full border border-[#d9cfbe] bg-white/60 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#5f705f] sm:inline-block">
+          <span className="hidden rounded-full border border-[var(--t-card-border)] bg-white/60 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#5f705f] sm:inline-block">
             {phase === "preview" ? "Preview strip" : "Solo booth"}
           </span>
           <AuthBar />
@@ -302,7 +302,7 @@ export default function SoloBoothPage() {
               <div className="mb-3 flex items-center justify-between px-1 text-white/75 sm:mb-4">
                 <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em]">
                   <span
-                    className={`h-2 w-2 rounded-full ${cameraOn ? "animate-pulse bg-[#e6484f]" : "bg-[#f0ca61]/70"}`}
+                    className={`h-2 w-2 rounded-full ${cameraOn ? "animate-pulse bg-[#e6484f]" : "bg-[var(--t-gold)]/70"}`}
                   />
                   {cameraOn ? "Camera live" : "Solo booth"}
                 </div>
@@ -311,7 +311,7 @@ export default function SoloBoothPage() {
                     <button
                       type="button"
                       onClick={stopCamera}
-                      className="rounded-full border border-white/25 px-2.5 py-0.5 text-white/80 transition hover:border-white/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0ca61]"
+                      className="rounded-full border border-white/25 px-2.5 py-0.5 text-white/80 transition hover:border-white/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-gold)]"
                     >
                       Stop camera
                     </button>
@@ -349,7 +349,7 @@ export default function SoloBoothPage() {
                               void startCamera();
                             }
                           }}
-                          className={`group relative grid h-32 w-32 select-none touch-none place-items-center rounded-full transition-transform duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f0ca61] ${
+                          className={`group relative grid h-32 w-32 select-none touch-none place-items-center rounded-full transition-transform duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--t-gold)] ${
                             isHolding ? "scale-95" : "hover:scale-105"
                           }`}
                         >
@@ -362,7 +362,7 @@ export default function SoloBoothPage() {
                               cy="64"
                               r={RING_RADIUS}
                               fill="#f8e4c4"
-                              stroke="#bc2934"
+                              stroke="var(--t-primary)"
                               strokeWidth="8"
                             />
                             <circle
@@ -370,14 +370,14 @@ export default function SoloBoothPage() {
                               cy="64"
                               r={RING_RADIUS}
                               fill="none"
-                              stroke="#f0ca61"
+                              stroke="var(--t-gold)"
                               strokeLinecap="round"
                               strokeWidth="8"
                               strokeDasharray={RING_CIRCUMFERENCE}
                               strokeDashoffset={dashOffset}
                             />
                           </svg>
-                          <CameraIcon className="relative z-10 h-11 w-11 text-[#173f31]" />
+                          <CameraIcon className="relative z-10 h-11 w-11 text-[var(--t-dark)]" />
                         </button>
                         <p className="font-display relative z-10 mt-4 text-lg font-bold sm:text-xl">
                           {isHolding ? "Keep holding…" : "Ready when you are"}
@@ -392,7 +392,7 @@ export default function SoloBoothPage() {
                   )}
 
                   {previewSlot !== null && photos[previewSlot] && (
-                    <div className="absolute inset-0 z-10 bg-[#102c23]">
+                    <div className="absolute inset-0 z-10 bg-[var(--t-dark-soft)]">
                       <img
                         alt={`Preview shot ${previewSlot + 1}`}
                         className="h-full w-full object-cover"
@@ -402,18 +402,18 @@ export default function SoloBoothPage() {
                       <button
                         type="button"
                         onClick={() => setPreviewSlot(null)}
-                        className="absolute right-3 top-3 rounded-full bg-[#102c23]/85 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur transition hover:bg-[#173f31]"
+                        className="absolute right-3 top-3 rounded-full bg-[var(--t-dark-soft)]/85 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur transition hover:bg-[var(--t-dark)]"
                       >
                         {cameraOn ? "Back to live" : "Close preview"}
                       </button>
-                      <span className="absolute bottom-3 left-3 rounded-full bg-[#102c23]/80 px-3 py-1 text-[10px] font-semibold text-[#f0ca61]">
+                      <span className="absolute bottom-3 left-3 rounded-full bg-[var(--t-dark-soft)]/80 px-3 py-1 text-[10px] font-semibold text-[var(--t-gold)]">
                         Shot {previewSlot + 1} preview
                       </span>
                     </div>
                   )}
                   {countdown !== null && (
-                    <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-[#102c23]/45 backdrop-blur-[2px]">
-                      <span className="font-display text-8xl font-bold text-[#f0ca61] drop-shadow-lg">
+                    <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-[var(--t-dark-soft)]/45 backdrop-blur-[2px]">
+                      <span className="font-display text-8xl font-bold text-[var(--t-gold)] drop-shadow-lg">
                         {countdown}
                       </span>
                     </div>
@@ -430,11 +430,11 @@ export default function SoloBoothPage() {
                         aria-label={photo ? `Preview shot ${index + 1}` : `Select shot ${index + 1}`}
                         aria-pressed={index === activeShot}
                         onClick={() => selectShot(index)}
-                        className={`relative h-full w-full overflow-hidden rounded-xl border-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0ca61] ${
+                        className={`relative h-full w-full overflow-hidden rounded-xl border-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-gold)] ${
                           previewSlot === index
-                            ? "border-[#f0ca61] ring-2 ring-[#f0ca61]/40"
+                            ? "border-[var(--t-gold)] ring-2 ring-[var(--t-gold)]/40"
                             : index === activeShot
-                              ? "border-[#f0ca61] shadow-[0_0_0_2px_rgba(240,202,97,.2)]"
+                              ? "border-[var(--t-gold)] shadow-[0_0_0_2px_rgba(240,202,97,.2)]"
                               : "border-white/10 opacity-75 hover:opacity-100"
                         }`}
                       >
@@ -446,7 +446,7 @@ export default function SoloBoothPage() {
                             style={{ filter: activeFilter.css }}
                           />
                         ) : (
-                          <span className="grid h-full w-full place-items-center bg-[#244b3e] text-xs font-bold text-white/55">
+                          <span className="grid h-full w-full place-items-center bg-[var(--t-dark-soft)] text-xs font-bold text-white/55">
                             {String(index + 1).padStart(2, "0")}
                           </span>
                         )}
@@ -456,7 +456,7 @@ export default function SoloBoothPage() {
                           type="button"
                           aria-label={`Clear shot ${index + 1}`}
                           onClick={() => clearShot(index)}
-                          className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-[#102c23]/85 text-[11px] font-bold text-white opacity-90 transition hover:bg-[#b3212d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f0ca61] sm:opacity-0 sm:group-hover:opacity-100"
+                          className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-[var(--t-dark-soft)]/85 text-[11px] font-bold text-white opacity-90 transition hover:bg-[var(--t-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-gold)] sm:opacity-0 sm:group-hover:opacity-100"
                         >
                           ×
                         </button>
@@ -479,7 +479,7 @@ export default function SoloBoothPage() {
                       onClick={() => setFilterIndex(i)}
                       className={`rounded-full border px-3 py-1 text-[11px] font-bold transition ${
                         i === filterIndex
-                          ? "border-[#f0ca61] bg-[#f0ca61] text-[#173f31]"
+                          ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
                           : "border-white/20 text-white/65 hover:border-white/40 hover:text-white"
                       }`}
                     >
@@ -492,7 +492,7 @@ export default function SoloBoothPage() {
                     onClick={() => setTimerEnabled((v) => !v)}
                     className={`rounded-full border px-3 py-1 text-[11px] font-bold transition ${
                       timerEnabled
-                        ? "border-[#f0ca61] bg-[#f0ca61] text-[#173f31]"
+                        ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
                         : "border-white/20 text-white/65 hover:border-white/40 hover:text-white"
                     }`}
                   >
@@ -516,7 +516,7 @@ export default function SoloBoothPage() {
                     type="button"
                     disabled={countdown !== null}
                     onClick={handleShutter}
-                    className="flex min-h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#b3212d] px-4 text-sm font-extrabold text-white shadow-[0_7px_18px_rgba(121,19,29,.25)] transition hover:bg-[#9e1924] active:scale-[.98] disabled:opacity-60"
+                    className="flex min-h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[var(--t-primary)] px-4 text-sm font-extrabold text-white shadow-[0_7px_18px_rgba(121,19,29,.25)] transition hover:bg-[var(--t-primary)] active:scale-[.98] disabled:opacity-60"
                   >
                     <CameraIcon className="h-5 w-5 shrink-0" />
                     {countdown !== null
@@ -553,7 +553,7 @@ export default function SoloBoothPage() {
                       key={index}
                       className={`h-1.5 rounded-full transition-all ${
                         photo
-                          ? "w-5 bg-[#f0ca61]"
+                          ? "w-5 bg-[var(--t-gold)]"
                           : index === activeShot
                             ? "w-5 bg-white/55"
                             : "w-1.5 bg-white/20"
@@ -567,7 +567,7 @@ export default function SoloBoothPage() {
                 <button
                   type="button"
                   onClick={() => setPhase("preview")}
-                  className="anim-stagger-rise mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#f0ca61] px-4 text-sm font-extrabold text-[#173f31] shadow-[0_10px_24px_rgba(240,202,97,.25)] transition hover:bg-[#f5d87e]"
+                  className="anim-stagger-rise mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--t-gold)] px-4 text-sm font-extrabold text-[var(--t-dark)] shadow-[0_10px_24px_rgba(240,202,97,.25)] transition hover:bg-[var(--t-gold)]"
                 >
                   Preview strip &amp; export →
                 </button>
@@ -584,7 +584,7 @@ export default function SoloBoothPage() {
                 >
                   ← Back to shots
                 </button>
-                <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#f0ca61]">
+                <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--t-gold)]">
                   Approve &amp; export strip
                 </span>
               </div>
@@ -594,7 +594,7 @@ export default function SoloBoothPage() {
                   className="flex h-[380px] items-center justify-center overflow-hidden rounded-[18px] p-5 sm:h-[420px]"
                   style={{
                     background:
-                      "radial-gradient(circle at 50% 42%, rgba(240,202,97,0.14), transparent 60%), #102c23",
+                      "radial-gradient(circle at 50% 42%, rgba(240,202,97,0.14), transparent 60%), var(--t-dark-soft)",
                   }}
                 >
                   {stripPreviewUrl ? (
@@ -608,7 +608,7 @@ export default function SoloBoothPage() {
                   )}
                 </div>
 
-                <div className="flex flex-col justify-between gap-4 rounded-[18px] bg-[#133328] p-4">
+                <div className="flex flex-col justify-between gap-4 rounded-[18px] bg-[var(--t-dark-soft)] p-4">
                   <div className="space-y-4">
                     <div>
                       <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white/55">
@@ -625,13 +625,13 @@ export default function SoloBoothPage() {
                               onClick={() => setDesignId(design.id)}
                               className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold transition ${
                                 selected
-                                  ? "border-[#f0ca61] bg-[#f0ca61] text-[#173f31]"
+                                  ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
                                   : "border-white/20 text-white/70 hover:border-white/40 hover:text-white"
                               }`}
                             >
                               <span
                                 className={`h-2.5 w-2.5 rounded-full border ${
-                                  selected ? "border-[#173f31]/40" : "border-white/50"
+                                  selected ? "border-[var(--t-dark)]/40" : "border-white/50"
                                 }`}
                                 style={{ backgroundColor: design.background }}
                               />
@@ -655,7 +655,7 @@ export default function SoloBoothPage() {
                             onClick={() => setFilterIndex(i)}
                             className={`rounded-full border px-3 py-1 text-[11px] font-bold transition ${
                               i === filterIndex
-                                ? "border-[#f0ca61] bg-[#f0ca61] text-[#173f31]"
+                                ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
                                 : "border-white/20 text-white/70 hover:border-white/40 hover:text-white"
                             }`}
                           >
@@ -675,7 +675,7 @@ export default function SoloBoothPage() {
                         type="button"
                         onClick={() => runExport("jpeg")}
                         disabled={exporting}
-                        className="min-h-11 rounded-xl bg-[#1d6048] px-3 text-xs font-extrabold text-white transition hover:bg-[#174f39] disabled:opacity-50"
+                        className="min-h-11 rounded-xl bg-[var(--t-secondary)] px-3 text-xs font-extrabold text-white transition hover:bg-[var(--t-secondary)] disabled:opacity-50"
                       >
                         {exporting ? "Working..." : "Save JPEG"}
                       </button>
@@ -683,7 +683,7 @@ export default function SoloBoothPage() {
                         type="button"
                         onClick={() => runExport("pdf")}
                         disabled={exporting}
-                        className="min-h-11 rounded-xl bg-[#b3212d] px-3 text-xs font-extrabold text-white transition hover:bg-[#9e1924] disabled:opacity-50"
+                        className="min-h-11 rounded-xl bg-[var(--t-primary)] px-3 text-xs font-extrabold text-white transition hover:bg-[var(--t-primary)] disabled:opacity-50"
                       >
                         {exporting ? "Working..." : "Save PDF"}
                       </button>
@@ -699,7 +699,7 @@ export default function SoloBoothPage() {
                         type="button"
                         onClick={() => runExport("cloud")}
                         disabled={exporting}
-                        className="min-h-11 rounded-xl border border-[#f0ca61]/60 bg-[#f0ca61]/15 px-3 text-xs font-extrabold text-[#f0ca61] transition hover:bg-[#f0ca61]/25 disabled:opacity-50"
+                        className="min-h-11 rounded-xl border border-[var(--t-gold)]/60 bg-[var(--t-gold)]/15 px-3 text-xs font-extrabold text-[var(--t-gold)] transition hover:bg-[var(--t-gold)]/25 disabled:opacity-50"
                       >
                         {exporting ? "Working..." : "Save to cloud"}
                       </button>

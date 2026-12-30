@@ -45,9 +45,9 @@ export default function ResetPasswordPage() {
   return (
     <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[var(--t-bg)] px-5 text-[var(--t-text)]">
       <div className="theme-stripe pointer-events-none absolute inset-x-0 top-0 h-2" />
-      <Snowflake className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[#b11f2a]/7" />
+      <Snowflake className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[var(--t-primary)]/10" />
 
-      <div className="relative z-10 w-full max-w-sm rounded-3xl border border-[#d9cfbe] bg-[#fffdf8] p-6 shadow-[0_24px_60px_rgba(58,60,42,.15)]">
+      <div className="relative z-10 w-full max-w-sm rounded-3xl border border-[var(--t-card-border)] bg-[#fffdf8] p-6 shadow-[0_24px_60px_rgba(58,60,42,.15)]">
         <Link href="/" className="mb-4 flex items-center">
           <img
             src="/cl1ck-logo.png"
@@ -64,7 +64,7 @@ export default function ResetPasswordPage() {
             </p>
             <Link
               href="/"
-              className="block w-full rounded-xl bg-[#1d6048] py-2.5 text-center text-xs font-extrabold text-white transition hover:bg-[#174f39]"
+              className="block w-full rounded-xl bg-[var(--t-secondary)] py-2.5 text-center text-xs font-extrabold text-white transition hover:bg-[var(--t-secondary)]"
             >
               Back to cl1ck
             </Link>
@@ -81,7 +81,7 @@ export default function ResetPasswordPage() {
               placeholder="New password (min 8 chars)"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-xl border border-[#d9cfbe] bg-white px-3 py-2.5 text-xs outline-none focus:border-[#1d6048]"
+              className="w-full rounded-xl border border-[var(--t-card-border)] bg-white px-3 py-2.5 text-xs outline-none focus:border-[var(--t-secondary)]"
             />
             <input
               type="password"
@@ -91,17 +91,17 @@ export default function ResetPasswordPage() {
               placeholder="Confirm new password"
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
-              className="w-full rounded-xl border border-[#d9cfbe] bg-white px-3 py-2.5 text-xs outline-none focus:border-[#1d6048]"
+              className="w-full rounded-xl border border-[var(--t-card-border)] bg-white px-3 py-2.5 text-xs outline-none focus:border-[var(--t-secondary)]"
             />
             {error && (
-              <p role="alert" className="rounded-lg bg-[#b3212d]/10 px-2.5 py-1.5 text-[11px] text-[#8f1822]">
+              <p role="alert" className="rounded-lg bg-[var(--t-primary)]/10 px-2.5 py-1.5 text-[11px] text-[#8f1822]">
                 {error}
               </p>
             )}
             <button
               type="submit"
               disabled={busy}
-              className="w-full rounded-xl bg-[#b3212d] py-2.5 text-xs font-extrabold text-white transition hover:bg-[#9e1924] disabled:opacity-50"
+              className="w-full rounded-xl bg-[var(--t-primary)] py-2.5 text-xs font-extrabold text-white transition hover:bg-[var(--t-primary)] disabled:opacity-50"
             >
               {busy ? "Saving..." : "Save password"}
             </button>

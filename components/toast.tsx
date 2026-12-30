@@ -46,10 +46,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             role={toast.kind === "error" ? "alert" : "status"}
             className={`anim-stagger-rise pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-2xl border px-4 py-3 text-xs font-bold shadow-[0_14px_36px_rgba(16,44,35,.22)] backdrop-blur ${
               toast.kind === "error"
-                ? "border-[#8f1822] bg-[#b3212d] text-white"
+                ? "border-[#8f1822] bg-[var(--t-primary)] text-white"
                 : toast.kind === "success"
-                  ? "border-[#2a5948] bg-[#173f31] text-[#f0ca61]"
-                  : "border-[#d9cfbe] bg-[#fffdf8] text-[#173f31]"
+                  ? "border-[#2a5948] bg-[var(--t-dark)] text-[var(--t-gold)]"
+                  : "border-[var(--t-card-border)] bg-[#fffdf8] text-[var(--t-dark)]"
             }`}
           >
             <span
@@ -57,8 +57,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 toast.kind === "error"
                   ? "bg-white/20 text-white"
                   : toast.kind === "success"
-                    ? "bg-[#f0ca61] text-[#173f31]"
-                    : "bg-[#1d6048] text-white"
+                    ? "bg-[var(--t-gold)] text-[var(--t-dark)]"
+                    : "bg-[var(--t-secondary)] text-white"
               }`}
             >
               {toast.kind === "error" ? "!" : toast.kind === "success" ? "✓" : "i"}
