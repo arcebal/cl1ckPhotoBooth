@@ -10,29 +10,20 @@ async function authorizeAdmin() {
   const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
 
   if (!adminEmail || !supabaseUrl || !serviceRoleKey) {
-    return {
-      error: NextResponse.json(
-        {
-          error:
-            "Admin dashboard is not configured. Set ADMIN_EMAIL and SUPABASE_SERVICE_ROLE_KEY in .env.local / Vercel.",
-        },
-        { status: 503 }
-      ),
-    };
+    return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
   }
 
   const userClient = await supabaseServer();
   if (!userClient) {
-    return { error: NextResponse.json({ error: "Supabase is not configured." }, { status: 503 }) };
+    return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
   }
 
   const { data: userData } = await userClient.auth.getUser();
-  const signedInEmail = userData.user?.email?.trim().toLowerCase();
-  if (!signedInEmail) {
-    return { error: NextResponse.json({ error: "Sign in required." }, { status: 401 }) };
-  }
-  if (signedInEmail !== adminEmail) {
-    return { error: NextResponse.json({ error: "Forbidden." }, { status: 403 }) };
+  const user = userData.user;
+  const signedInEmail = user?.email?.trim().toLowerCase();
+  // Return 404 (not 401/403) and require verified email so non-owners cannot probe this endpoint.
+  if (!user || !user.email_confirmed_at || signedInEmail !== adminEmail) {
+    return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
   }
 
   const admin = createClient(supabaseUrl, serviceRoleKey, {
