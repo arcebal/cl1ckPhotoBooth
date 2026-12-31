@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AuthBar } from "@/components/auth-bar";
 import { Cl1ckLogo } from "@/components/cl1ck-logo";
-import { Snowflake } from "@/components/icons";
+import { StripLightbox } from "@/components/strip-lightbox";
+import { ThemeMotif } from "@/components/theme-motif";
 import { EVENT_THEMES, type EventThemeId } from "@/lib/theme";
 
 interface AdminSession {
@@ -35,27 +36,30 @@ async function fetchAsDataUrl(url: string): Promise<string | null> {
   }
 }
 
-export function AdminArchive() {
+async function getImageDimensions(dataUrl: string): Promise<{ w: number; h: number }> {
+  return await new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve({ w: img.naturalWidth || 1, h: img.naturalHeight || 1 });
+    img.onerror = () => resolve({ w: 16, h: 9 });
+    img.src = dataUrl;
+  });
+}
+
+export function AdminArchive({ initialTheme = "christmas" }: { initialTheme?: EventThemeId }) {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [sessions, setSessions] = useState<AdminSession[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [viewing, setViewing] = useState<AdminSession | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [activeTheme, setActiveTheme] = useState<EventThemeId>("christmas");
+  const [activeTheme, setActiveTheme] = useState<EventThemeId>(initialTheme);
   const [savingTheme, setSavingTheme] = useState(false);
   const [status, setStatus] = useState<{ kind: "error" | "info"; text: string } | null>(null);
-
-  async function loadTheme() {
-    try {
-      const res = await fetch("/api/admin/theme");
-      if (!res.ok) return;
-      const data = (await res.json()) as { activeTheme?: EventThemeId };
-      if (data.activeTheme) setActiveTheme(data.activeTheme);
-    } catch {
-      // Non-fatal; defaults to christmas.
-    }
-  }
 
   async function changeTheme(themeId: EventThemeId) {
     if (savingTheme || themeId === activeTheme) return;
@@ -82,30 +86,41 @@ export function AdminArchive() {
     }
   }
 
-  async function load() {
-    setLoading(true);
+  async function load(targetPage = 1, append = false) {
+    if (append) setLoadingMore(true);
+    else setLoading(true);
     setStatus(null);
     try {
-      const res = await fetch("/api/admin/sessions");
-      const data = (await res.json()) as { sessions?: AdminSession[]; error?: string };
+      const res = await fetch(`/api/admin/sessions?page=${targetPage}&limit=30`);
+      const data = (await res.json()) as {
+        sessions?: AdminSession[];
+        total?: number;
+        page?: number;
+        totalPages?: number;
+        error?: string;
+      };
       if (!res.ok) {
         throw new Error(data.error ?? "Could not load admin sessions.");
       }
-      setSessions(data.sessions ?? []);
+      const nextSessions = data.sessions ?? [];
+      setSessions((prev) => (append ? [...prev, ...nextSessions] : nextSessions));
+      setPage(data.page ?? targetPage);
+      setTotalPages(data.totalPages ?? 1);
+      setTotalCount(data.total ?? nextSessions.length);
     } catch (err) {
       setStatus({
         kind: "error",
         text: err instanceof Error ? err.message : "Could not load admin sessions.",
       });
-      setSessions([]);
+      if (!append) setSessions([]);
     } finally {
-      setLoading(false);
+      if (append) setLoadingMore(false);
+      else setLoading(false);
     }
   }
 
   useEffect(() => {
-    void load();
-    void loadTheme();
+    void load(1, false);
   }, []);
 
   function toggle(id: string) {
@@ -131,28 +146,56 @@ export function AdminArchive() {
     setStatus(null);
     try {
       const { jsPDF } = await import("jspdf");
-      const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
-      const pageW = pdf.internal.pageSize.getWidth();
-      const pageH = pdf.internal.pageSize.getHeight();
+      let pdf: InstanceType<typeof jsPDF> | null = null;
       let added = 0;
 
-      for (const item of targets) {
-        const dataUrl = await fetchAsDataUrl(item.signedUrl!);
-        if (!dataUrl) continue;
-        if (added > 0) pdf.addPage();
+      // Fetch all selected strip images in parallel instead of sequentially.
+      const fetched = await Promise.all(
+        targets.map(async (item) => {
+          const dataUrl = await fetchAsDataUrl(item.signedUrl!);
+          if (!dataUrl) return null;
+          const dims = await getImageDimensions(dataUrl);
+          return { item, dataUrl, dims };
+        })
+      );
+
+      for (const entry of fetched) {
+        if (!entry) continue;
+        const { item, dataUrl, dims } = entry;
+        const { w: imgW, h: imgH } = dims;
+        const orientation = imgW >= imgH ? "landscape" : "portrait";
+
+        if (!pdf) {
+          pdf = new jsPDF({ orientation, unit: "pt", format: "a4" });
+        } else {
+          pdf.addPage("a4", orientation);
+        }
+
+        const pageW = pdf.internal.pageSize.getWidth();
+        const pageH = pdf.internal.pageSize.getHeight();
         pdf.setFontSize(14);
-        pdf.text(`cl1ck archive · ${item.mode} · ${item.designId}`, 40, 48);
+        pdf.text(`cl1ck archive · ${item.mode} · ${item.designId}`, 40, 46);
         pdf.setFontSize(10);
         pdf.text(
           `Created: ${new Date(item.createdAt).toLocaleString()}   |   Session: ${item.sessionId}`,
           40,
-          66
+          64
         );
-        pdf.addImage(dataUrl, "JPEG", 40, 90, pageW - 80, pageH - 140, undefined, "FAST");
+
+        // Preserve original strip aspect ratio centered inside available page area.
+        const maxW = pageW - 80;
+        const maxH = pageH - 120;
+        const scale = Math.min(maxW / imgW, maxH / imgH);
+        const drawW = imgW * scale;
+        const drawH = imgH * scale;
+        const drawX = (pageW - drawW) / 2;
+        const drawY = 86 + (maxH - drawH) / 2;
+
+        pdf.addImage(dataUrl, "JPEG", drawX, drawY, drawW, drawH, undefined, "FAST");
         added += 1;
       }
 
-      if (added === 0) throw new Error("No strip images could be loaded for PDF export.");
+      if (!pdf || added === 0) throw new Error("No strip images could be loaded for PDF export.");
       const stamp = new Date().toISOString().slice(0, 10);
       pdf.save(`cl1ck-archive-${stamp}.pdf`);
       setStatus({ kind: "info", text: `Exported ${added} strip(s) to PDF.` });
@@ -190,6 +233,7 @@ export function AdminArchive() {
       if (!res.ok) throw new Error(data.error ?? "Delete failed.");
 
       setSessions((prev) => prev.filter((s) => !selected.has(s.sessionId)));
+      setTotalCount((prev) => Math.max(0, prev - (data.deletedSessions ?? 0)));
       setSelected(new Set());
       setConfirmDelete(false);
       setStatus({
@@ -209,7 +253,7 @@ export function AdminArchive() {
   return (
     <main className="relative min-h-screen overflow-hidden bg-[var(--t-bg)] text-[var(--t-text)]">
       <div className="theme-stripe pointer-events-none absolute inset-x-0 top-0 h-2" />
-      <Snowflake className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[var(--t-primary)]/10" />
+      <ThemeMotif className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[var(--t-primary)]/10" />
 
       <header className="relative z-40 mx-auto flex w-full max-w-[1200px] items-center justify-between px-5 pb-5 pt-7 sm:px-9">
         <Link href="/" className="flex items-center">
@@ -336,34 +380,50 @@ export function AdminArchive() {
             No sessions saved yet.
           </div>
         ) : (
+          <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {sessions.map((item) => {
               const checked = selected.has(item.sessionId);
               return (
-                <label
+                <article
                   key={item.sessionId}
-                  className={`block cursor-pointer overflow-hidden rounded-2xl border-2 bg-[var(--t-card)] transition ${
+                  className={`overflow-hidden rounded-2xl border-2 bg-[var(--t-card)] transition ${
                     checked ? "border-[var(--t-secondary)] shadow-md" : "border-[var(--t-card-border)]"
                   }`}
                 >
-                  <div className="relative aspect-[16/9] bg-[#e9e1d2]">
+                  <div className="group relative aspect-[16/9] bg-[#e9e1d2]">
                     {item.signedUrl ? (
-                      <img
-                        src={item.signedUrl}
-                        alt={`Session ${item.sessionId}`}
-                        className="h-full w-full object-contain"
-                      />
+                      <button
+                        type="button"
+                        aria-label={`View strip ${item.sessionId}`}
+                        onClick={() => setViewing(item)}
+                        className="relative h-full w-full cursor-zoom-in"
+                      >
+                        <img
+                          src={item.signedUrl}
+                          alt={`Session ${item.sessionId}`}
+                          className="h-full w-full object-contain"
+                        />
+                        <span className="pointer-events-none absolute bottom-2 right-2 rounded-full bg-black/65 px-2.5 py-1 text-[10px] font-bold text-white opacity-0 transition group-hover:opacity-100">
+                          Click to view
+                        </span>
+                      </button>
                     ) : (
                       <div className="grid h-full w-full place-items-center text-xs text-[#69756c]">
                         No strip uploaded
                       </div>
                     )}
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggle(item.sessionId)}
-                      className="absolute left-3 top-3 h-4 w-4 accent-[var(--t-secondary)]"
-                    />
+                    <label
+                      aria-label={`Select session ${item.sessionId}`}
+                      className="absolute left-2.5 top-2.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white/90 shadow-sm backdrop-blur"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggle(item.sessionId)}
+                        className="h-4 w-4 accent-[var(--t-secondary)]"
+                      />
+                    </label>
                   </div>
                   <div className="p-3.5">
                     <p className="text-xs font-extrabold capitalize">
@@ -376,12 +436,34 @@ export function AdminArchive() {
                       ID: {item.sessionId}
                     </p>
                   </div>
-                </label>
+                </article>
               );
             })}
           </div>
+          {page < totalPages && (
+            <div className="mt-6 flex flex-col items-center gap-2">
+              <button
+                type="button"
+                disabled={loadingMore}
+                onClick={() => void load(page + 1, true)}
+                className="rounded-xl border border-[var(--t-card-border)] bg-[var(--t-card)] px-5 py-2.5 text-xs font-extrabold text-[var(--t-text)] transition hover:border-[var(--t-secondary)] disabled:opacity-50"
+              >
+                {loadingMore ? "Loading..." : `Load more (${sessions.length} of ${totalCount})`}
+              </button>
+            </div>
+          )}
+          </>
         )}
       </section>
+
+      {viewing?.signedUrl && (
+        <StripLightbox
+          src={viewing.signedUrl}
+          alt={`Session ${viewing.sessionId}`}
+          caption={`${viewing.mode} · ${viewing.designId} · ${new Date(viewing.createdAt).toLocaleString()}`}
+          onClose={() => setViewing(null)}
+        />
+      )}
     </main>
   );
 }

@@ -1,12 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { User } from "@supabase/supabase-js";
 import { Cl1ckLogo } from "@/components/cl1ck-logo";
-import { Snowflake } from "@/components/icons";
+import { ThemeMotif } from "@/components/theme-motif";
 import { supabaseClient } from "@/lib/supabase/client";
 
 type AuthMode = "signin" | "signup" | "forgot";
@@ -31,8 +30,6 @@ export function AuthBar() {
   const [message, setMessage] = useState<{ kind: "error" | "info"; text: string } | null>(null);
 
   const client = supabaseClient();
-  const router = useRouter();
-  const pathname = usePathname();
 
   useEffect(() => {
     setMounted(true);
@@ -97,18 +94,17 @@ export function AuthBar() {
         const { data, error } = await client.auth.signUp({
           email: email.trim(),
           password,
-          options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=/booth` },
+          options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=/` },
         });
         if (error) throw error;
         if (data.session) {
           closeModal();
           setPassword("");
           setConfirmPassword("");
-          if (pathname === "/") router.push("/booth");
         } else {
           setMessage({
             kind: "info",
-            text: "Check your email to confirm — the link takes you straight to the booth!",
+            text: "Check your email to confirm your account, then sign in!",
           });
         }
       } else {
@@ -120,10 +116,6 @@ export function AuthBar() {
         closeModal();
         setPassword("");
         setConfirmPassword("");
-        // Take users straight into the booth after signing in from the landing page.
-        if (pathname === "/") {
-          router.push("/booth");
-        }
       }
     } catch (err) {
       setMessage({
@@ -181,8 +173,8 @@ export function AuthBar() {
             {/* Left festive evergreen panel */}
             <div className="relative hidden flex-col items-center justify-between overflow-hidden bg-[var(--t-dark)] px-8 py-9 text-center text-[var(--t-bg)] md:flex">
               <div className="theme-stripe pointer-events-none absolute inset-x-0 top-0 h-2" />
-              <Snowflake className="pointer-events-none absolute -left-8 top-12 h-32 w-32 rotate-12 text-[var(--t-gold)]/10" />
-              <Snowflake className="pointer-events-none absolute -right-10 bottom-8 h-36 w-36 text-white/10" />
+              <ThemeMotif className="pointer-events-none absolute -left-8 top-12 h-32 w-32 rotate-12 text-[var(--t-gold)]/10" />
+              <ThemeMotif className="pointer-events-none absolute -right-10 bottom-8 h-36 w-36 text-white/10" />
 
               <div className="relative z-10 w-[132px] -rotate-3 overflow-hidden rounded-xl border border-[var(--t-card-border)] bg-[#fffdf8] p-2 shadow-[0_18px_36px_rgba(0,0,0,.28)]">
                 <div className="h-1.5 w-full rounded-full bg-[var(--t-primary)]" />
@@ -192,7 +184,10 @@ export function AuthBar() {
                       key={gradient}
                       className={`grid aspect-[4/3] place-items-center rounded-md bg-gradient-to-br ${gradient}`}
                     >
-                      <Snowflake className="h-4 w-4 text-[var(--t-dark)]/30" />
+                      <ThemeMotif
+                        className="h-4 w-4 text-[var(--t-dark)]/40"
+                        sizeClassName="text-sm"
+                      />
                     </div>
                   ))}
                 </div>

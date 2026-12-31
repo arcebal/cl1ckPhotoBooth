@@ -47,20 +47,13 @@ export async function POST(request: Request) {
   const apiSecret = (process.env.LIVEKIT_API_SECRET || "").trim();
 
   if (!url || !apiKey || !apiSecret) {
-    return NextResponse.json(
-      { error: "LiveKit is not configured yet. Add LiveKit keys to .env.local." },
-      { status: 503 }
-    );
+    console.error("LiveKit configuration missing (url/apiKey/apiSecret).");
+    return NextResponse.json({ error: "Live booth is temporarily unavailable." }, { status: 503 });
   }
 
   if (apiSecret.includes("•") || /[^\x20-\x7E]/.test(apiSecret)) {
-    return NextResponse.json(
-      {
-        error:
-          "LIVEKIT_API_SECRET contains masked dots instead of the real secret. Generate a new key in LiveKit Cloud and copy the secret value.",
-      },
-      { status: 500 }
-    );
+    console.error("LIVEKIT_API_SECRET contains non-ASCII or masked placeholder characters.");
+    return NextResponse.json({ error: "Live booth is temporarily unavailable." }, { status: 503 });
   }
 
   let body: { roomCode?: unknown; displayName?: unknown };
@@ -87,7 +80,7 @@ export async function POST(request: Request) {
   const token = new AccessToken(apiKey, apiSecret, {
     identity,
     name,
-    ttl: "2h",
+    ttl: "30m",
   });
 
   token.addGrant({

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Cl1ckLogo } from "@/components/cl1ck-logo";
-import { Snowflake } from "@/components/icons";
+import { ThemeMotif } from "@/components/theme-motif";
 import { supabaseClient } from "@/lib/supabase/client";
 
 export default function ResetPasswordPage() {
@@ -46,7 +46,7 @@ export default function ResetPasswordPage() {
   return (
     <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[var(--t-bg)] px-5 text-[var(--t-text)]">
       <div className="theme-stripe pointer-events-none absolute inset-x-0 top-0 h-2" />
-      <Snowflake className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[var(--t-primary)]/10" />
+      <ThemeMotif className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[var(--t-primary)]/10" />
 
       <div className="relative z-10 w-full max-w-sm rounded-3xl border border-[var(--t-card-border)] bg-[#fffdf8] p-6 shadow-[0_24px_60px_rgba(58,60,42,.15)]">
         <Link href="/" className="mb-4 flex items-center">

@@ -23,6 +23,7 @@ export async function saveSessionToCloud(options: {
   filterCss: string;
   designId: StripDesignId;
   photos: Array<string | null>;
+  preRenderedStripDataUrl?: string | null;
 }): Promise<{ ok: boolean; sessionId?: string; error?: string }> {
   const client = supabaseClient();
   if (!client) {
@@ -61,57 +62,75 @@ export async function saveSessionToCloud(options: {
   }
 
   try {
-    // Upload all captured raw photos.
-    for (let i = 0; i < options.photos.length; i++) {
-      const src = options.photos[i];
-      if (!src) continue;
-      const blob = dataUrlToBlob(src);
-      const path = `${userId}/${sessionId}/shot-${i + 1}.jpg`;
-      const { error: uploadError } = await client.storage
-        .from("cl1ck-media")
-        .upload(path, blob, { contentType: blob.type, upsert: true });
-      if (uploadError) {
-        throw new Error(`Could not upload shot ${i + 1}: ${uploadError.message}`);
-      }
-      uploadedPaths.push(path);
+    const stripBlobPromise: Promise<Blob> = options.preRenderedStripDataUrl
+      ? Promise.resolve(dataUrlToBlob(options.preRenderedStripDataUrl))
+      : composeStrip(options.photos, options.filterCss, options.designId).then(
+          (canvas) =>
+            new Promise<Blob>((resolve, reject) => {
+              canvas.toBlob(
+                (b) => (b ? resolve(b) : reject(new Error("Could not render strip image."))),
+                "image/jpeg",
+                0.92
+              );
+            })
+        );
 
-      const { error: photoRowError } = await client.from("photos").insert({
-        session_id: sessionId,
-        slot_index: i,
-        storage_path: path,
-        uploaded_by: userId,
-      });
-      if (photoRowError) {
-        throw new Error(photoRowError.message);
-      }
-    }
-
-    // Render and upload the finished strip JPEG.
-    const canvas = await composeStrip(options.photos, options.filterCss, options.designId);
-    const stripBlob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob((b) => resolve(b), "image/jpeg", 0.92)
-    );
-    if (!stripBlob) {
-      throw new Error("Could not render strip image.");
-    }
+    const capturedShots = options.photos
+      .map((src, i) => (src ? { index: i, src } : null))
+      .filter((item): item is { index: number; src: string } => item !== null);
 
     const stripPath = `${userId}/${sessionId}/strip.jpg`;
-    const { error: stripUploadError } = await client.storage
-      .from("cl1ck-media")
-      .upload(stripPath, stripBlob, { contentType: "image/jpeg", upsert: true });
+
+    // Upload raw shots + composed strip concurrently instead of sequentially.
+    const [photoRows, stripUploadError] = await Promise.all([
+      Promise.all(
+        capturedShots.map(async ({ index, src }) => {
+          const blob = dataUrlToBlob(src);
+          const path = `${userId}/${sessionId}/shot-${index + 1}.jpg`;
+          const { error: uploadError } = await client.storage
+            .from("cl1ck-media")
+            .upload(path, blob, { contentType: blob.type, upsert: true });
+          if (uploadError) {
+            throw new Error(`Could not upload shot ${index + 1}: ${uploadError.message}`);
+          }
+          uploadedPaths.push(path);
+          return {
+            session_id: sessionId,
+            slot_index: index,
+            storage_path: path,
+            uploaded_by: userId,
+          };
+        })
+      ),
+      stripBlobPromise.then(async (stripBlob) => {
+        const { error } = await client.storage
+          .from("cl1ck-media")
+          .upload(stripPath, stripBlob, { contentType: "image/jpeg", upsert: true });
+        if (!error) uploadedPaths.push(stripPath);
+        return error;
+      }),
+    ]);
+
     if (stripUploadError) {
       throw new Error(`Could not upload strip: ${stripUploadError.message}`);
     }
-    uploadedPaths.push(stripPath);
 
-    const { error: stripRowError } = await client.from("strips").insert({
-      session_id: sessionId,
-      owner_id: userId,
-      storage_path: stripPath,
-      design_id: options.designId,
-    });
-    if (stripRowError) {
-      throw new Error(stripRowError.message);
+    // Batch photo rows and strip row inserts together.
+    const insertTasks = [
+      client.from("strips").insert({
+        session_id: sessionId,
+        owner_id: userId,
+        storage_path: stripPath,
+        design_id: options.designId,
+      }),
+    ];
+    if (photoRows.length > 0) {
+      insertTasks.push(client.from("photos").insert(photoRows));
+    }
+
+    const insertResults = await Promise.all(insertTasks);
+    for (const res of insertResults) {
+      if (res.error) throw new Error(res.error.message);
     }
 
     return { ok: true, sessionId };

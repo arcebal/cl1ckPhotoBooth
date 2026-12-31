@@ -6,7 +6,9 @@ import { useEffect, useRef, useState } from "react";
 import { Room, RoomEvent, Track, type RemoteTrack, type RemoteParticipant } from "livekit-client";
 import { AuthBar } from "@/components/auth-bar";
 import { Cl1ckLogo } from "@/components/cl1ck-logo";
-import { CameraIcon, Snowflake } from "@/components/icons";
+import { StripLightbox } from "@/components/strip-lightbox";
+import { CameraIcon } from "@/components/icons";
+import { ThemeMotif } from "@/components/theme-motif";
 import { useToast } from "@/components/toast";
 import { saveSessionToCloud } from "@/lib/supabase/sessions";
 import {
@@ -73,6 +75,15 @@ const CHUNK_SIZE = 10_000;
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
+/** Resolve CSS custom properties like var(--t-gold) because Canvas API cannot parse them. */
+function resolveCanvasColor(value: string, fallback: string): string {
+  const match = value.match(/^var\((--[^),\s]+)(?:\s*,\s*([^)]+))?\)$/);
+  if (!match) return value;
+  if (typeof document === "undefined") return match[2]?.trim() || fallback;
+  const resolved = getComputedStyle(document.documentElement).getPropertyValue(match[1]).trim();
+  return resolved || match[2]?.trim() || fallback;
+}
+
 export default function BoothRoomPage() {
   const params = useParams<{ code: string }>();
   const searchParams = useSearchParams();
@@ -90,6 +101,7 @@ export default function BoothRoomPage() {
   const { notify } = useToast();
   const [phase, setPhase] = useState<"capture" | "preview">("capture");
   const [stripPreviewUrl, setStripPreviewUrl] = useState<string | null>(null);
+  const [stripZoomOpen, setStripZoomOpen] = useState(false);
   const [displayName, setDisplayName] = useState(initialName);
   const autoStartedRef = useRef(false);
   const [connecting, setJoining] = useState(false);
@@ -260,12 +272,18 @@ export default function BoothRoomPage() {
   const activeFilter = FILTERS[filterIndex] ?? FILTERS[0];
   const completed = photos.filter(Boolean).length;
 
+  const stripPreviewKeyRef = useRef<string>("");
+
   useEffect(() => {
     if (phase !== "preview" || completed < 4) return;
     let cancelled = false;
+    const key = `${designId}|${activeFilter.css}`;
     composeStrip(photos, activeFilter.css, designId)
       .then((canvas) => {
-        if (!cancelled) setStripPreviewUrl(canvas.toDataURL("image/jpeg", 0.9));
+        if (!cancelled) {
+          stripPreviewKeyRef.current = key;
+          setStripPreviewUrl(canvas.toDataURL("image/jpeg", 0.92));
+        }
       })
       .catch(() => {
         if (!cancelled) notify("error", "Could not render strip preview.");
@@ -603,11 +621,11 @@ export default function BoothRoomPage() {
 
     if (activeBackdrop.id !== "none") {
       const grad = ctx.createLinearGradient(0, 0, W, H);
-      grad.addColorStop(0, activeBackdrop.canvasA);
-      grad.addColorStop(1, activeBackdrop.canvasB);
+      grad.addColorStop(0, resolveCanvasColor(activeBackdrop.canvasA, "#173f31"));
+      grad.addColorStop(1, resolveCanvasColor(activeBackdrop.canvasB, "#f0ca61"));
       ctx.fillStyle = grad;
     } else {
-      ctx.fillStyle = "var(--t-dark)";
+      ctx.fillStyle = resolveCanvasColor("var(--t-dark)", "#173f31");
     }
     ctx.fillRect(0, 0, W, H);
 
@@ -654,11 +672,14 @@ export default function BoothRoomPage() {
     if (completed < 4 || exporting) return;
     setExporting(true);
     setFeedback(null);
+    const currentKey = `${designId}|${activeFilter.css}`;
+    const cachedStrip =
+      stripPreviewUrl && stripPreviewKeyRef.current === currentKey ? stripPreviewUrl : null;
     try {
       if (action === "jpeg") {
-        await saveStripJpeg(photos, activeFilter.css, designId);
+        await saveStripJpeg(photos, activeFilter.css, designId, cachedStrip);
       } else if (action === "pdf") {
-        await saveStripPdf(photos, activeFilter.css, designId);
+        await saveStripPdf(photos, activeFilter.css, designId, cachedStrip);
       } else if (action === "cloud") {
         const result = await saveSessionToCloud({
           mode: roomMode === "Group" ? "group" : "duo",
@@ -666,6 +687,7 @@ export default function BoothRoomPage() {
           filterCss: activeFilter.css,
           designId,
           photos,
+          preRenderedStripDataUrl: cachedStrip,
         });
         if (!result.ok) {
           notify("error", result.error ?? "Sign in first to save your strip to the cloud.");
@@ -673,7 +695,7 @@ export default function BoothRoomPage() {
           notify("success", "Saved to your account (My strips · 30 days).");
         }
       } else {
-        const res = await printStrip(photos, activeFilter.css, designId);
+        const res = await printStrip(photos, activeFilter.css, designId, cachedStrip);
         if (!res.ok && res.error) notify("error", res.error);
       }
     } catch {
@@ -686,7 +708,7 @@ export default function BoothRoomPage() {
   return (
     <main className="relative min-h-screen overflow-hidden bg-[var(--t-bg)] text-[var(--t-text)]">
       <div className="theme-stripe pointer-events-none absolute inset-x-0 top-0 h-2" />
-      <Snowflake className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[#b11f2a]/7" />
+      <ThemeMotif className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[var(--t-primary)]/10" />
 
       <header className="relative z-40 mx-auto flex w-full max-w-[1160px] items-center justify-between px-5 pb-5 pt-7 sm:px-9">
         <Link href="/" className="flex items-center">
@@ -1120,11 +1142,21 @@ export default function BoothRoomPage() {
                       }}
                     >
                       {stripPreviewUrl ? (
-                        <img
-                          src={stripPreviewUrl}
-                          alt="Composed photo strip preview"
-                          className="max-h-full max-w-full rounded-lg object-contain shadow-[0_18px_40px_rgba(0,0,0,.38)]"
-                        />
+                        <button
+                          type="button"
+                          aria-label="View full photo strip"
+                          onClick={() => setStripZoomOpen(true)}
+                          className="group relative flex max-h-full max-w-full cursor-zoom-in items-center justify-center"
+                        >
+                          <img
+                            src={stripPreviewUrl}
+                            alt="Composed photo strip preview"
+                            className="max-h-[340px] max-w-full rounded-lg object-contain shadow-[0_18px_40px_rgba(0,0,0,.38)] sm:max-h-[380px]"
+                          />
+                          <span className="pointer-events-none absolute bottom-2 right-2 rounded-full bg-black/70 px-2.5 py-1 text-[10px] font-bold text-white opacity-0 transition group-hover:opacity-100">
+                            Click to enlarge
+                          </span>
+                        </button>
                       ) : (
                         <span className="text-xs text-white/60">Rendering strip preview…</span>
                       )}
@@ -1235,6 +1267,15 @@ export default function BoothRoomPage() {
           )}
         </div>
       </section>
+
+      {stripZoomOpen && stripPreviewUrl && (
+        <StripLightbox
+          src={stripPreviewUrl}
+          alt="Composed photo strip"
+          caption={`${roomMode} · ${designId} · ${activeFilter.label}`}
+          onClose={() => setStripZoomOpen(false)}
+        />
+      )}
     </main>
   );
 }

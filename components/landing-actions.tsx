@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Cl1ckLogo } from "@/components/cl1ck-logo";
-import { CameraIcon, PeopleIcon, Snowflake } from "@/components/icons";
+import { CameraIcon, PeopleIcon } from "@/components/icons";
+import { ThemeMotif } from "@/components/theme-motif";
 
 function newRoomCode(): string {
   return crypto.randomUUID().replace(/-/g, "").slice(0, 8);
@@ -111,8 +112,8 @@ export function BentoActions() {
               {/* Left festive evergreen panel matching Sign-in modal */}
               <div className="relative hidden flex-col items-center justify-between overflow-hidden bg-[var(--t-dark)] px-8 py-9 text-center text-[var(--t-bg)] md:flex">
                 <div className="theme-stripe pointer-events-none absolute inset-x-0 top-0 h-2" />
-                <Snowflake className="pointer-events-none absolute -left-8 top-12 h-32 w-32 rotate-12 text-[var(--t-gold)]/10" />
-                <Snowflake className="pointer-events-none absolute -right-10 bottom-8 h-36 w-36 text-white/10" />
+                <ThemeMotif className="pointer-events-none absolute -left-8 top-12 h-32 w-32 rotate-12 text-[var(--t-gold)]/10" />
+                <ThemeMotif className="pointer-events-none absolute -right-10 bottom-8 h-36 w-36 text-white/10" />
 
                 <div className="relative z-10 w-full max-w-[210px] rounded-2xl border border-white/15 bg-[var(--t-dark-soft)]/80 p-3 shadow-[0_18px_36px_rgba(0,0,0,.28)]">
                   <div className="mb-2 flex items-center justify-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-[var(--t-gold)]">

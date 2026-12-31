@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AuthBar } from "@/components/auth-bar";
 import { Cl1ckLogo } from "@/components/cl1ck-logo";
-import { CameraIcon, Snowflake, UploadIcon } from "@/components/icons";
+import { StripLightbox } from "@/components/strip-lightbox";
+import { ThemeMotif } from "@/components/theme-motif";
+import { CameraIcon, UploadIcon } from "@/components/icons";
 import { useToast } from "@/components/toast";
 import {
   FILTERS,
@@ -42,6 +44,7 @@ export default function SoloBoothPage() {
   const [filterIndex, setFilterIndex] = useState(0);
   const [designId, setDesignId] = useState<StripDesignId>("classic");
   const [stripPreviewUrl, setStripPreviewUrl] = useState<string | null>(null);
+  const [stripZoomOpen, setStripZoomOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [holdProgress, setHoldProgress] = useState(0);
   const [isHolding, setIsHolding] = useState(false);
@@ -78,13 +81,19 @@ export default function SoloBoothPage() {
     };
   }, []);
 
+  const stripPreviewKeyRef = useRef<string>("");
+
   // Render live composed strip preview whenever in preview phase or user tweaks filter/design.
   useEffect(() => {
     if (phase !== "preview" || completed < 4) return;
     let cancelled = false;
+    const key = `${designId}|${activeFilter.css}`;
     composeStrip(photos, activeFilter.css, designId)
       .then((canvas) => {
-        if (!cancelled) setStripPreviewUrl(canvas.toDataURL("image/jpeg", 0.9));
+        if (!cancelled) {
+          stripPreviewKeyRef.current = key;
+          setStripPreviewUrl(canvas.toDataURL("image/jpeg", 0.92));
+        }
       })
       .catch(() => {
         if (!cancelled) notify("error", "Could not render strip preview.");
@@ -241,11 +250,14 @@ export default function SoloBoothPage() {
   async function runExport(action: "jpeg" | "pdf" | "print" | "cloud") {
     if (completed < 4 || exporting) return;
     setExporting(true);
+    const currentKey = `${designId}|${activeFilter.css}`;
+    const cachedStrip =
+      stripPreviewUrl && stripPreviewKeyRef.current === currentKey ? stripPreviewUrl : null;
     try {
       if (action === "jpeg") {
-        await saveStripJpeg(photos, activeFilter.css, designId);
+        await saveStripJpeg(photos, activeFilter.css, designId, cachedStrip);
       } else if (action === "pdf") {
-        await saveStripPdf(photos, activeFilter.css, designId);
+        await saveStripPdf(photos, activeFilter.css, designId, cachedStrip);
       } else if (action === "cloud") {
         const result = await saveSessionToCloud({
           mode: "solo",
@@ -253,6 +265,7 @@ export default function SoloBoothPage() {
           filterCss: activeFilter.css,
           designId,
           photos,
+          preRenderedStripDataUrl: cachedStrip,
         });
         if (!result.ok) {
           notify("error", result.error ?? "Sign in first to save your strip to the cloud.");
@@ -260,7 +273,7 @@ export default function SoloBoothPage() {
           notify("success", "Saved to your account (My strips · 30 days).");
         }
       } else {
-        const result = await printStrip(photos, activeFilter.css, designId);
+        const result = await printStrip(photos, activeFilter.css, designId, cachedStrip);
         if (!result.ok && result.error) {
           notify("error", result.error);
         }
@@ -277,8 +290,8 @@ export default function SoloBoothPage() {
   return (
     <main className="relative min-h-screen overflow-hidden bg-[var(--t-bg)] text-[var(--t-text)]">
       <div className="theme-stripe pointer-events-none absolute inset-x-0 top-0 h-2" />
-      <Snowflake className="pointer-events-none absolute -left-10 top-24 h-40 w-40 rotate-12 text-[var(--t-secondary)]/8" />
-      <Snowflake className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[var(--t-primary)]/10" />
+      <ThemeMotif className="pointer-events-none absolute -left-10 top-24 h-40 w-40 rotate-12 text-[var(--t-secondary)]/10" />
+      <ThemeMotif className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[var(--t-primary)]/10" />
 
       <header className="relative z-40 mx-auto flex w-full max-w-[1160px] items-center justify-between px-5 pb-5 pt-7 sm:px-9">
         <Link href="/" className="flex items-center">
@@ -330,7 +343,10 @@ export default function SoloBoothPage() {
                     />
                   ) : (
                     <div className="holiday-scene absolute inset-0 flex items-center justify-center">
-                      <Snowflake className="absolute right-[6%] top-[8%] h-12 w-12 text-white/30" />
+                      <ThemeMotif
+                        className="absolute right-[6%] top-[8%] h-12 w-12 text-white/30"
+                        sizeClassName="text-4xl"
+                      />
                       <div className="relative flex flex-col items-center">
                         {/* Hold-to-start circular progress button */}
                         <button
@@ -595,11 +611,21 @@ export default function SoloBoothPage() {
                   }}
                 >
                   {stripPreviewUrl ? (
-                    <img
-                      src={stripPreviewUrl}
-                      alt="Composed photo strip preview"
-                      className="max-h-full max-w-full rounded-lg object-contain shadow-[0_18px_40px_rgba(0,0,0,.38)]"
-                    />
+                    <button
+                      type="button"
+                      aria-label="View full photo strip"
+                      onClick={() => setStripZoomOpen(true)}
+                      className="group relative flex max-h-full max-w-full cursor-zoom-in items-center justify-center"
+                    >
+                      <img
+                        src={stripPreviewUrl}
+                        alt="Composed photo strip preview"
+                        className="max-h-[340px] max-w-full rounded-lg object-contain shadow-[0_18px_40px_rgba(0,0,0,.38)] sm:max-h-[380px]"
+                      />
+                      <span className="pointer-events-none absolute bottom-2 right-2 rounded-full bg-black/70 px-2.5 py-1 text-[10px] font-bold text-white opacity-0 transition group-hover:opacity-100">
+                        Click to enlarge
+                      </span>
+                    </button>
                   ) : (
                     <span className="text-xs text-white/60">Rendering strip preview…</span>
                   )}
@@ -708,6 +734,15 @@ export default function SoloBoothPage() {
           )}
         </div>
       </section>
+
+      {stripZoomOpen && stripPreviewUrl && (
+        <StripLightbox
+          src={stripPreviewUrl}
+          alt="Composed photo strip"
+          caption={`${designId} · ${activeFilter.label}`}
+          onClose={() => setStripZoomOpen(false)}
+        />
+      )}
     </main>
   );
 }

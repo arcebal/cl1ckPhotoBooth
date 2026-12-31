@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { AdminArchive } from "@/components/admin-archive";
 import { supabaseServer } from "@/lib/supabase/server";
+import { getActiveTheme } from "@/lib/theme-server";
 
 export const dynamic = "force-dynamic";
 
@@ -33,5 +34,6 @@ export default async function AdminPage() {
     notFound();
   }
 
-  return <AdminArchive />;
+  const activeTheme = await getActiveTheme();
+  return <AdminArchive initialTheme={activeTheme.id} />;
 }

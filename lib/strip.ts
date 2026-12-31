@@ -1,4 +1,4 @@
-import { ACTIVE_THEME } from "@/lib/theme";
+import { ACTIVE_THEME, EVENT_THEMES, type EventTheme, type EventThemeId } from "@/lib/theme";
 
 export type FilterId = "none" | "warm" | "vintage" | "cool" | "noir";
 
@@ -129,12 +129,51 @@ function stripFilename(ext: "jpg" | "pdf"): string {
   return `cl1ck - ${yyyy}-${mm}-${dd}.${ext}`;
 }
 
+function getCurrentClientTheme(): EventTheme {
+  if (typeof document !== "undefined") {
+    const id = document.documentElement.dataset.theme as EventThemeId | undefined;
+    if (id && EVENT_THEMES[id]) return EVENT_THEMES[id];
+  }
+  return ACTIVE_THEME;
+}
+
 export async function composeStrip(
   photos: Array<string | null>,
   filterCss: string,
   designId: StripDesignId
 ): Promise<HTMLCanvasElement> {
-  const design = STRIP_DESIGNS.find((d) => d.id === designId) ?? STRIP_DESIGNS[0];
+  const baseDesign = STRIP_DESIGNS.find((d) => d.id === designId) ?? STRIP_DESIGNS[0];
+  const theme = getCurrentClientTheme();
+
+  // Adapt strip palette automatically to the active event theme.
+  const design: StripDesign =
+    baseDesign.id === "classic"
+      ? {
+          ...baseDesign,
+          background: theme.bgCream,
+          accentBar: theme.accentRed,
+          titleColor: theme.isDark ? theme.text : theme.darkGreen,
+          subtitleColor: theme.muted,
+          slotTextColor: theme.darkGreen,
+        }
+      : baseDesign.id === "vertical"
+        ? {
+            ...baseDesign,
+            background: theme.card,
+            accentBar: theme.accentGold,
+            titleColor: theme.isDark ? theme.text : theme.darkGreen,
+            subtitleColor: theme.muted,
+            slotTextColor: theme.darkGreen,
+          }
+        : {
+            ...baseDesign,
+            background: theme.darkGreen,
+            accentBar: theme.accentGold,
+            titleColor: "#f8f3e9",
+            subtitleColor: theme.accentGold,
+            slotBg: theme.darkSoft,
+            slotTextColor: theme.accentGold,
+          };
   const canvas = document.createElement("canvas");
   canvas.width = design.width;
   canvas.height = design.height;
@@ -169,7 +208,7 @@ export async function composeStrip(
     ctx.fillText("cl1ck", margin, 92);
     ctx.fillStyle = design.subtitleColor;
     ctx.font = "500 22px system-ui, sans-serif";
-    ctx.fillText(ACTIVE_THEME.stripSubtitle, margin, 130);
+    ctx.fillText(theme.stripSubtitle, margin, 130);
     ctx.textAlign = "right";
     ctx.fillText(dateLabel, design.width - margin, 130);
     ctx.textAlign = "left";
@@ -188,7 +227,7 @@ export async function composeStrip(
     ctx.fillText("cl1ck", design.width / 2, design.height - 134);
     ctx.fillStyle = design.subtitleColor;
     ctx.font = "500 20px system-ui, sans-serif";
-    ctx.fillText(`${ACTIVE_THEME.stripSubtitle} · ${dateLabel}`, design.width / 2, design.height - 90);
+    ctx.fillText(`${theme.stripSubtitle} · ${dateLabel}`, design.width / 2, design.height - 90);
     ctx.textAlign = "left";
   }
 
@@ -242,8 +281,13 @@ export async function composeStrip(
 export async function saveStripJpeg(
   photos: Array<string | null>,
   filterCss: string,
-  designId: StripDesignId
+  designId: StripDesignId,
+  preRenderedDataUrl?: string | null
 ): Promise<void> {
+  if (preRenderedDataUrl) {
+    triggerDownload(stripFilename("jpg"), preRenderedDataUrl);
+    return;
+  }
   const canvas = await composeStrip(photos, filterCss, designId);
   await new Promise<void>((resolve, reject) => {
     canvas.toBlob(
@@ -266,32 +310,29 @@ export async function saveStripJpeg(
 export async function saveStripPdf(
   photos: Array<string | null>,
   filterCss: string,
-  designId: StripDesignId
+  designId: StripDesignId,
+  preRenderedDataUrl?: string | null
 ): Promise<void> {
   const design = STRIP_DESIGNS.find((d) => d.id === designId) ?? STRIP_DESIGNS[0];
   const { jsPDF } = await import("jspdf");
-  const canvas = await composeStrip(photos, filterCss, designId);
+  const dataUrl =
+    preRenderedDataUrl ??
+    (await composeStrip(photos, filterCss, designId)).toDataURL("image/jpeg", 0.92);
   const orientation = design.width >= design.height ? "landscape" : "portrait";
   const pdf = new jsPDF({
     orientation,
     unit: "px",
     format: [design.width, design.height],
   });
-  pdf.addImage(
-    canvas.toDataURL("image/jpeg", 0.92),
-    "JPEG",
-    0,
-    0,
-    design.width,
-    design.height
-  );
+  pdf.addImage(dataUrl, "JPEG", 0, 0, design.width, design.height);
   pdf.save(stripFilename("pdf"));
 }
 
 export async function printStrip(
   photos: Array<string | null>,
   filterCss: string,
-  designId: StripDesignId
+  designId: StripDesignId,
+  preRenderedDataUrl?: string | null
 ): Promise<{ ok: boolean; error?: string }> {
   const w = window.open("", "_blank");
   if (!w) {
@@ -301,8 +342,9 @@ export async function printStrip(
     };
   }
   try {
-    const canvas = await composeStrip(photos, filterCss, designId);
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+    const dataUrl =
+      preRenderedDataUrl ??
+      (await composeStrip(photos, filterCss, designId)).toDataURL("image/jpeg", 0.92);
     w.document.open();
     w.document.write(
       `<!doctype html><html><head><title>cl1ck strip</title><style>

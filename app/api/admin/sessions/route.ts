@@ -46,32 +46,58 @@ async function authorizeAdmin() {
   return { admin };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const auth = await authorizeAdmin();
   if ("error" in auth) return auth.error;
   const { admin } = auth;
 
-  const { data: sessions, error } = await admin
+  const url = new URL(request.url);
+  const rawPage = Number.parseInt(url.searchParams.get("page") ?? "1", 10);
+  const rawLimit = Number.parseInt(url.searchParams.get("limit") ?? "30", 10);
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 30;
+  const from = (page - 1) * limit;
+  const to = from + limit - 1;
+
+  const { data: sessions, count, error } = await admin
     .from("sessions")
-    .select("id, owner_id, mode, filter_id, design_id, created_at, expires_at, strips(id, design_id, storage_path)")
-    .order("created_at", { ascending: false });
+    .select(
+      "id, owner_id, mode, filter_id, design_id, created_at, expires_at, strips(id, design_id, storage_path)",
+      { count: "exact" }
+    )
+    .order("created_at", { ascending: false })
+    .range(from, to);
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  const items = [];
-  for (const row of sessions ?? []) {
+  const rows = sessions ?? [];
+  const pathsToSign: string[] = [];
+  for (const row of rows) {
+    const strips = Array.isArray(row.strips) ? row.strips : [];
+    const path = strips[0]?.storage_path as string | undefined;
+    if (path) pathsToSign.push(path);
+  }
+
+  // Batch all signed URLs in a single Storage request instead of one round-trip per strip.
+  const signedMap = new Map<string, string>();
+  if (pathsToSign.length > 0) {
+    const { data: signedList } = await admin.storage
+      .from("cl1ck-media")
+      .createSignedUrls(pathsToSign, 3600);
+    for (const entry of signedList ?? []) {
+      if (entry.path && entry.signedUrl) {
+        signedMap.set(entry.path, entry.signedUrl);
+      }
+    }
+  }
+
+  const items = rows.map((row) => {
     const strips = Array.isArray(row.strips) ? row.strips : [];
     const strip = strips[0];
-    let signedUrl: string | null = null;
-    if (strip?.storage_path) {
-      const { data: signed } = await admin.storage
-        .from("cl1ck-media")
-        .createSignedUrl(strip.storage_path, 3600);
-      signedUrl = signed?.signedUrl ?? null;
-    }
-    items.push({
+    const storagePath = strip?.storage_path as string | undefined;
+    return {
       sessionId: row.id as string,
       ownerId: row.owner_id as string,
       mode: row.mode as string,
@@ -79,14 +105,33 @@ export async function GET() {
       designId: (strip?.design_id as string) ?? (row.design_id as string) ?? "classic",
       createdAt: row.created_at as string,
       expiresAt: row.expires_at as string,
-      signedUrl,
-    });
-  }
+      signedUrl: storagePath ? (signedMap.get(storagePath) ?? null) : null,
+    };
+  });
 
-  return NextResponse.json({ sessions: items });
+  const total = count ?? items.length;
+  return NextResponse.json({
+    sessions: items,
+    total,
+    page,
+    limit,
+    totalPages: Math.max(1, Math.ceil(total / limit)),
+  });
 }
 
 export async function DELETE(request: Request) {
+  const secFetchSite = request.headers.get("sec-fetch-site");
+  const origin = request.headers.get("origin");
+  if (secFetchSite && secFetchSite !== "same-origin" && secFetchSite !== "none") {
+    return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+  }
+  if (origin) {
+    const reqOrigin = new URL(request.url).origin;
+    if (origin !== reqOrigin) {
+      return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+    }
+  }
+
   const auth = await authorizeAdmin();
   if ("error" in auth) return auth.error;
   const { admin } = auth;
@@ -119,39 +164,50 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: fetchError.message }, { status: 500 });
   }
 
-  let deletedFiles = 0;
-  let deletedSessions = 0;
+  const targetRows = rows ?? [];
+  const listed = await Promise.all(
+    targetRows.map(async (row) => {
+      const folder = `${row.owner_id}/${row.id}`;
+      const { data: files, error: listError } = await admin.storage.from("cl1ck-media").list(folder);
+      if (listError) throw new Error(`Storage list failed: ${listError.message}`);
+      return (files ?? []).map((file) => `${folder}/${file.name}`);
+    })
+  ).catch((err: unknown) => {
+    return err instanceof Error ? err : new Error("Storage list failed.");
+  });
 
-  for (const row of rows ?? []) {
-    const folder = `${row.owner_id}/${row.id}`;
-    const { data: files, error: listError } = await admin.storage.from("cl1ck-media").list(folder);
-    if (listError) {
-      return NextResponse.json(
-        { error: `Storage list failed: ${listError.message}`, deletedSessions, deletedFiles },
-        { status: 500 }
-      );
-    }
-    if (files && files.length > 0) {
-      const paths = files.map((file) => `${folder}/${file.name}`);
-      const { error: removeError } = await admin.storage.from("cl1ck-media").remove(paths);
-      if (removeError) {
-        return NextResponse.json(
-          { error: `Storage delete failed: ${removeError.message}`, deletedSessions, deletedFiles },
-          { status: 500 }
-        );
-      }
-      deletedFiles += paths.length;
-    }
-
-    const { error: delError } = await admin.from("sessions").delete().eq("id", row.id);
-    if (delError) {
-      return NextResponse.json(
-        { error: `Database delete failed: ${delError.message}`, deletedSessions, deletedFiles },
-        { status: 500 }
-      );
-    }
-    deletedSessions += 1;
+  if (listed instanceof Error) {
+    return NextResponse.json(
+      { error: listed.message, deletedSessions: 0, deletedFiles: 0 },
+      { status: 500 }
+    );
   }
 
-  return NextResponse.json({ ok: true, deletedSessions, deletedFiles });
+  const allPaths = listed.flat();
+  if (allPaths.length > 0) {
+    const { error: removeError } = await admin.storage.from("cl1ck-media").remove(allPaths);
+    if (removeError) {
+      return NextResponse.json(
+        { error: `Storage delete failed: ${removeError.message}`, deletedSessions: 0, deletedFiles: 0 },
+        { status: 500 }
+      );
+    }
+  }
+
+  const targetIds = targetRows.map((row) => row.id as string);
+  if (targetIds.length > 0) {
+    const { error: delError } = await admin.from("sessions").delete().in("id", targetIds);
+    if (delError) {
+      return NextResponse.json(
+        { error: `Database delete failed: ${delError.message}`, deletedSessions: 0, deletedFiles: allPaths.length },
+        { status: 500 }
+      );
+    }
+  }
+
+  return NextResponse.json({
+    ok: true,
+    deletedSessions: targetIds.length,
+    deletedFiles: allPaths.length,
+  });
 }

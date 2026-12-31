@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 import { EVENT_THEMES, type EventThemeId } from "@/lib/theme";
@@ -63,6 +64,18 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const secFetchSite = request.headers.get("sec-fetch-site");
+  const origin = request.headers.get("origin");
+  if (secFetchSite && secFetchSite !== "same-origin" && secFetchSite !== "none") {
+    return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+  }
+  if (origin) {
+    const reqOrigin = new URL(request.url).origin;
+    if (origin !== reqOrigin) {
+      return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+    }
+  }
+
   const auth = await authorizeAdmin();
   if ("error" in auth) return auth.error;
 
@@ -90,5 +103,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not update theme." }, { status: 500 });
   }
 
+  revalidateTag("active-theme", { expire: 0 });
   return NextResponse.json({ ok: true, activeTheme: theme });
 }

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AuthBar } from "@/components/auth-bar";
 import { Cl1ckLogo } from "@/components/cl1ck-logo";
-import { Snowflake } from "@/components/icons";
+import { StripLightbox } from "@/components/strip-lightbox";
+import { ThemeMotif } from "@/components/theme-motif";
 import { supabaseClient } from "@/lib/supabase/client";
 
 interface SavedStripItem {
@@ -37,6 +38,7 @@ export default function MyStripsPage() {
   const [items, setItems] = useState<SavedStripItem[]>([]);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<SavedStripItem | null>(null);
   const [feedback, setFeedback] = useState<{ kind: "error" | "info"; text: string } | null>(null);
 
   const loadStrips = useCallback(async () => {
@@ -66,27 +68,38 @@ export default function MyStripsPage() {
       return;
     }
 
-    const built: SavedStripItem[] = [];
-    for (const row of sessions ?? []) {
+    const rowsWithStrip = (sessions ?? []).flatMap((row) => {
       const stripRows = Array.isArray(row.strips) ? row.strips : [];
       const strip = stripRows[0];
-      if (!strip) continue;
+      return strip ? [{ row, strip }] : [];
+    });
 
-      const { data: urlData } = await client.storage
+    const paths = rowsWithStrip.map((entry) => entry.strip.storage_path as string);
+    const signedMap = new Map<string, string>();
+    if (paths.length > 0) {
+      const { data: urlList } = await client.storage
         .from("cl1ck-media")
-        .createSignedUrl(strip.storage_path, 3600);
+        .createSignedUrls(paths, 3600);
+      for (const entry of urlList ?? []) {
+        if (entry.path && entry.signedUrl) {
+          signedMap.set(entry.path, entry.signedUrl);
+        }
+      }
+    }
 
-      built.push({
+    const built: SavedStripItem[] = rowsWithStrip.map(({ row, strip }) => {
+      const storagePath = strip.storage_path as string;
+      return {
         sessionId: row.id as string,
         stripId: strip.id as string,
         designId: (strip.design_id as string) ?? "classic",
         mode: (row.mode as string) ?? "solo",
-        storagePath: strip.storage_path as string,
-        signedUrl: urlData?.signedUrl ?? null,
+        storagePath,
+        signedUrl: signedMap.get(storagePath) ?? null,
         createdAt: row.created_at as string,
         expiresAt: row.expires_at as string,
-      });
-    }
+      };
+    });
 
     setItems(built);
     setLoading(false);
@@ -168,7 +181,7 @@ export default function MyStripsPage() {
   return (
     <main className="relative min-h-screen overflow-hidden bg-[var(--t-bg)] text-[var(--t-text)]">
       <div className="theme-stripe pointer-events-none absolute inset-x-0 top-0 h-2" />
-      <Snowflake className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[var(--t-primary)]/10" />
+      <ThemeMotif className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[var(--t-primary)]/10" />
 
       <header className="relative z-40 mx-auto flex w-full max-w-[1200px] items-center justify-between px-5 pb-5 pt-7 sm:px-9">
         <Link href="/" className="flex items-center">
@@ -191,10 +204,10 @@ export default function MyStripsPage() {
             </p>
           </div>
           <Link
-            href="/booth"
+            href="/"
             className="rounded-xl bg-[var(--t-secondary)] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[var(--t-secondary)]"
           >
-            Back to booth
+            Back to home
           </Link>
         </div>
 
@@ -233,7 +246,7 @@ export default function MyStripsPage() {
               Take 4 shots in the booth and click <strong>Save to cloud</strong> to keep them here.
             </p>
             <Link
-              href="/booth"
+              href="/"
               className="mt-5 inline-block rounded-xl bg-[var(--t-primary)] px-5 py-2.5 text-xs font-extrabold text-white hover:bg-[var(--t-primary)]"
             >
               Open photo booth
@@ -249,13 +262,23 @@ export default function MyStripsPage() {
                   key={item.sessionId}
                   className="overflow-hidden rounded-2xl border border-[var(--t-card-border)] bg-[var(--t-card)] shadow-sm"
                 >
-                  <div className="aspect-[16/9] bg-[#e9e1d2]">
+                  <div className="group relative aspect-[16/9] bg-[#e9e1d2]">
                     {item.signedUrl ? (
-                      <img
-                        src={item.signedUrl}
-                        alt={`Saved ${item.designId} photo strip`}
-                        className="h-full w-full object-contain"
-                      />
+                      <button
+                        type="button"
+                        aria-label={`View ${item.designId} photo strip`}
+                        onClick={() => setViewing(item)}
+                        className="relative h-full w-full cursor-zoom-in"
+                      >
+                        <img
+                          src={item.signedUrl}
+                          alt={`Saved ${item.designId} photo strip`}
+                          className="h-full w-full object-contain"
+                        />
+                        <span className="pointer-events-none absolute bottom-2 right-2 rounded-full bg-black/65 px-2.5 py-1 text-[10px] font-bold text-white opacity-0 transition group-hover:opacity-100">
+                          Click to view
+                        </span>
+                      </button>
                     ) : (
                       <div className="grid h-full w-full place-items-center text-xs text-[#69756c]">
                         Preview unavailable
@@ -305,6 +328,15 @@ export default function MyStripsPage() {
           </div>
         )}
       </section>
+
+      {viewing?.signedUrl && (
+        <StripLightbox
+          src={viewing.signedUrl}
+          alt={`Saved ${viewing.designId} photo strip`}
+          caption={`${viewing.mode} · ${viewing.designId} · ${new Date(viewing.createdAt).toLocaleDateString()}`}
+          onClose={() => setViewing(null)}
+        />
+      )}
     </main>
   );
 }
