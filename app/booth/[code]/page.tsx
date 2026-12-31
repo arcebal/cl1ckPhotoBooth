@@ -832,7 +832,11 @@ export default function BoothRoomPage() {
           temp.width = Math.ceil(cellW);
           temp.height = H;
           tctx.clearRect(0, 0, temp.width, temp.height);
+          tctx.save();
+          tctx.translate(cellW, 0);
+          tctx.scale(-1, 1);
           tctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, cellW, H);
+          tctx.restore();
 
           // Soft linear alpha mask on inner touching edges.
           tctx.save();
@@ -850,7 +854,11 @@ export default function BoothRoomPage() {
 
           ctx.drawImage(temp, x, 0);
         } else {
-          ctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, x, 0, cellW, H);
+          ctx.save();
+          ctx.translate(x + cellW, 0);
+          ctx.scale(-1, 1);
+          ctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, cellW, H);
+          ctx.restore();
         }
       });
 
@@ -874,7 +882,9 @@ export default function BoothRoomPage() {
           ctx.roundRect(x, y, cellW, cellH, Math.round(W * 0.022));
           ctx.clip();
         }
-        ctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, x, y, cellW, cellH);
+        ctx.translate(x + cellW, y);
+        ctx.scale(-1, 1);
+        ctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, cellW, cellH);
         ctx.restore();
       });
     }
@@ -1179,7 +1189,7 @@ export default function BoothRoomPage() {
                               if (el) videoElsRef.current.set(tile.id, el);
                               else videoElsRef.current.delete(tile.id);
                             }}
-                            className="h-full w-full object-cover"
+                            className="h-full w-full scale-x-[-1] object-cover"
                             style={{ filter: activeFilter.css }}
                           />
                           <span
