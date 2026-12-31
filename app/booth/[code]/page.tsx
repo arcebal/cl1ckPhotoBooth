@@ -645,6 +645,18 @@ export default function BoothRoomPage() {
               setPhotos((prev) => {
                 const next = [...prev];
                 next[entry.slot] = dataUrl;
+                latestStateRef.current.photos = next;
+                return next;
+              });
+              // Keep hero synced as frame 0 even if burst chunks arrived first.
+              setMotionClips((prev) => {
+                const existing = prev[entry.slot];
+                if (!existing) return prev;
+                const next = [...prev];
+                const updated = [...existing];
+                updated[0] = dataUrl;
+                next[entry.slot] = updated;
+                motionClipsRef.current = next;
                 return next;
               });
               setActiveShot(entry.nextActiveShot);
@@ -930,16 +942,16 @@ export default function BoothRoomPage() {
   }
 
   function recordMotionBurst(slot: number, heroUrl: string, nextSlot: number) {
-    // Capture 2 quick follow-up mini-frames and sync them so guests see real boomerang motion too.
+    // Capture 2 compact follow-up frames (fits in 1 DataChannel packet each) so every guest gets real motion.
     const frames: string[] = [heroUrl];
     window.setTimeout(() => {
-      const f1 = renderCombinedFrame(320, 240, 0.52);
+      const f1 = renderCombinedFrame(280, 210, 0.46);
       if (f1) {
         frames.push(f1);
         sendChunkedShot(slot, f1, nextSlot, true, 1);
       }
       window.setTimeout(() => {
-        const f2 = renderCombinedFrame(320, 240, 0.52);
+        const f2 = renderCombinedFrame(280, 210, 0.46);
         if (f2) {
           frames.push(f2);
           sendChunkedShot(slot, f2, nextSlot, true, 2);

@@ -507,7 +507,19 @@ export async function renderBoomerangGif(options: {
         const crop = coverCropRect(img.naturalWidth || img.width, img.naturalHeight || img.height, w, h);
         ctx.save();
         ctx.filter = filterCss;
-        ctx.drawImage(img, crop.sx, crop.sy, crop.sw, crop.sh, x, y, w, h);
+        if (clip.length < 2 && hasRealMotion) {
+          // Subtle boomerang zoom pulse if this slot missed its burst frames over the network.
+          const phase = (frameIdx % 4) / 3;
+          const ping = phase <= 0.5 ? phase * 2 : (1 - phase) * 2;
+          const zoom = 1 + 0.06 * ping;
+          const zW = crop.sw / zoom;
+          const zH = crop.sh / zoom;
+          const zX = crop.sx + (crop.sw - zW) / 2;
+          const zY = crop.sy + (crop.sh - zH) / 2;
+          ctx.drawImage(img, zX, zY, zW, zH, x, y, w, h);
+        } else {
+          ctx.drawImage(img, crop.sx, crop.sy, crop.sw, crop.sh, x, y, w, h);
+        }
         // If falling back to static images (no burst motion), use a gentle dim instead of harsh flashing.
         if (highlightSlot !== null && highlightSlot !== i) {
           ctx.fillStyle = "rgba(0,0,0,0.14)";
