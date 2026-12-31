@@ -28,9 +28,20 @@ import {
 
 interface Tile {
   id: string;
+  identity: string;
   label: string;
   isLocal: boolean;
   track: MediaStreamTrack | null;
+}
+
+/** Deterministic left-to-right ordering so host and all guests see identical camera placement. */
+function sortTiles(list: Tile[], hostIdentity: string | null): Tile[] {
+  return [...list].sort((a, b) => {
+    const aHost = hostIdentity && a.identity === hostIdentity ? 0 : 1;
+    const bHost = hostIdentity && b.identity === hostIdentity ? 0 : 1;
+    if (aHost !== bHost) return aHost - bHost;
+    return a.identity.localeCompare(b.identity);
+  });
 }
 
 const BACKDROPS = [
@@ -69,6 +80,9 @@ type SyncMessage =
   | { type: "phase"; phase: "capture" | "preview" }
   | { type: "backdrop"; id: BackdropId }
   | { type: "seamless"; enabled: boolean }
+  | { type: "hostId"; identity: string }
+  | { type: "previewTab"; tab: "strip" | "gif" }
+  | { type: "gifStyle"; style: GifStyle }
   | { type: "syncRequest" }
   | { type: "countdown"; value: number | null }
   | { type: "clear"; slot: number }
@@ -146,6 +160,8 @@ export default function BoothRoomPage() {
     backdropId,
     seamless,
     phase,
+    previewTab,
+    gifStyle,
   });
   useEffect(() => {
     latestStateRef.current = {
@@ -158,8 +174,24 @@ export default function BoothRoomPage() {
       backdropId,
       seamless,
       phase,
+      previewTab,
+      gifStyle,
     };
-  }, [photos, activeShot, filterIndex, designId, timerEnabled, hostLock, backdropId, seamless, phase]);
+  }, [
+    photos,
+    activeShot,
+    filterIndex,
+    designId,
+    timerEnabled,
+    hostLock,
+    backdropId,
+    seamless,
+    phase,
+    previewTab,
+    gifStyle,
+  ]);
+
+  const hostIdRef = useRef<string | null>(null);
 
   const motionClipsRef = useRef<Array<string[] | null>>(motionClips);
   const gifPreviewKeyRef = useRef<string>("");
@@ -260,6 +292,18 @@ export default function BoothRoomPage() {
     if (controlsLocked) return;
     setPhase(next);
     broadcast({ type: "phase", phase: next });
+  }
+
+  function selectPreviewTab(tab: "strip" | "gif") {
+    if (controlsLocked) return;
+    setPreviewTab(tab);
+    broadcast({ type: "previewTab", tab });
+  }
+
+  function selectGifStyle(style: GifStyle) {
+    if (controlsLocked) return;
+    setGifStyle(style);
+    broadcast({ type: "gifStyle", style });
   }
 
   function selectShot(slot: number) {
@@ -445,16 +489,20 @@ export default function BoothRoomPage() {
         if (track.kind !== Track.Kind.Video) return;
         setTiles((prev) => {
           const rest = prev.filter((t) => t.id !== participant.identity);
-          if (!add) return rest;
-          return [
-            ...rest,
-            {
-              id: participant.identity,
-              label: participant.name || "Friend",
-              isLocal: false,
-              track: track.mediaStreamTrack ?? null,
-            },
-          ];
+          if (!add) return sortTiles(rest, hostIdRef.current);
+          return sortTiles(
+            [
+              ...rest,
+              {
+                id: participant.identity,
+                identity: participant.identity,
+                label: participant.name || "Friend",
+                isLocal: false,
+                track: track.mediaStreamTrack ?? null,
+              },
+            ],
+            hostIdRef.current
+          );
         });
       };
 
@@ -486,9 +534,19 @@ export default function BoothRoomPage() {
             setBackdropId(msg.id);
           } else if (msg.type === "seamless" && typeof msg.enabled === "boolean") {
             setSeamless(msg.enabled);
+          } else if (msg.type === "hostId" && typeof msg.identity === "string") {
+            hostIdRef.current = msg.identity;
+            setTiles((prev) => sortTiles(prev, hostIdRef.current));
+          } else if (msg.type === "previewTab" && (msg.tab === "strip" || msg.tab === "gif")) {
+            setPreviewTab(msg.tab);
+          } else if (msg.type === "gifStyle" && (msg.style === "strip" || msg.style === "plain")) {
+            setGifStyle(msg.style);
           } else if (msg.type === "syncRequest" && isHost) {
             // Reply with full current booth state for late-joining guests.
             const state = latestStateRef.current;
+            if (hostIdRef.current) {
+              broadcast({ type: "hostId", identity: hostIdRef.current });
+            }
             broadcast({ type: "filter", filterIndex: state.filterIndex });
             broadcast({ type: "design", designId: state.designId });
             broadcast({ type: "timer", enabled: state.timerEnabled });
@@ -499,6 +557,8 @@ export default function BoothRoomPage() {
             state.photos.forEach((dataUrl, slot) => {
               if (dataUrl) sendChunkedShot(slot, dataUrl, state.activeShot, true);
             });
+            broadcast({ type: "gifStyle", style: state.gifStyle });
+            broadcast({ type: "previewTab", tab: state.previewTab });
             broadcast({ type: "phase", phase: state.phase });
           } else if (msg.type === "countdown") {
             setCountdown(msg.value);
@@ -571,8 +631,11 @@ export default function BoothRoomPage() {
 
       const localPub = room.localParticipant.getTrackPublication(Track.Source.Camera);
       const localTrack = localPub?.track?.mediaStreamTrack ?? null;
+      const localIdentity = room.localParticipant.identity;
+      if (isHost) hostIdRef.current = localIdentity;
       const localTile: Tile = {
         id: "local",
+        identity: localIdentity,
         label: `${displayName.trim() || "You"}${isHost ? " (Host)" : ""}`,
         isLocal: true,
         track: localTrack,
@@ -585,6 +648,7 @@ export default function BoothRoomPage() {
           if (pub.track?.mediaStreamTrack) {
             existingRemotes.push({
               id: participant.identity,
+              identity: participant.identity,
               label: participant.name || "Friend",
               isLocal: false,
               track: pub.track.mediaStreamTrack,
@@ -600,10 +664,12 @@ export default function BoothRoomPage() {
           if (t.id !== "local") merged.set(t.id, t);
         });
         existingRemotes.forEach((t) => merged.set(t.id, t));
-        return Array.from(merged.values());
+        return sortTiles(Array.from(merged.values()), hostIdRef.current);
       });
       setConnected(true);
-      if (!isHost) {
+      if (isHost) {
+        broadcast({ type: "hostId", identity: localIdentity });
+      } else {
         broadcast({ type: "syncRequest" });
       }
       setFeedback({
@@ -737,7 +803,7 @@ export default function BoothRoomPage() {
     const bgId = latestStateRef.current.backdropId;
     const bg = BACKDROPS.find((b) => b.id === bgId) ?? BACKDROPS[0];
 
-    if (bg.id !== "none" && !isSeamless) {
+    if (bg.id !== "none") {
       const grad = ctx.createLinearGradient(0, 0, W, H);
       grad.addColorStop(0, resolveCanvasColor(bg.canvasA, "#173f31"));
       grad.addColorStop(1, resolveCanvasColor(bg.canvasB, "#f0ca61"));
@@ -755,7 +821,7 @@ export default function BoothRoomPage() {
       const temp = document.createElement("canvas");
       const tctx = temp.getContext("2d");
 
-      activeVideos.forEach(({ tile, el }, i) => {
+      activeVideos.forEach(({ el }, i) => {
         const leftOverlap = i > 0 ? overlap : 0;
         const rightOverlap = i < cols - 1 ? overlap : 0;
         const x = i * baseCellW - leftOverlap;
@@ -766,13 +832,7 @@ export default function BoothRoomPage() {
           temp.width = Math.ceil(cellW);
           temp.height = H;
           tctx.clearRect(0, 0, temp.width, temp.height);
-          tctx.save();
-          if (tile.isLocal) {
-            tctx.translate(cellW, 0);
-            tctx.scale(-1, 1);
-          }
           tctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, cellW, H);
-          tctx.restore();
 
           // Soft linear alpha mask on inner touching edges.
           tctx.save();
@@ -790,13 +850,7 @@ export default function BoothRoomPage() {
 
           ctx.drawImage(temp, x, 0);
         } else {
-          ctx.save();
-          if (tile.isLocal) {
-            ctx.translate(x + cellW, 0);
-            ctx.scale(-1, 1);
-          }
-          ctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, cellW, H);
-          ctx.restore();
+          ctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, x, 0, cellW, H);
         }
       });
 
@@ -810,7 +864,7 @@ export default function BoothRoomPage() {
       const pad = bg.id !== "none" ? Math.round(W * 0.025) : 0;
       const cellW = (W - pad * (cols + 1)) / cols;
       const cellH = H - pad * 2;
-      activeVideos.forEach(({ tile, el }, i) => {
+      activeVideos.forEach(({ el }, i) => {
         const x = pad + i * (cellW + pad);
         const y = pad;
         const crop = coverCropRect(el.videoWidth, el.videoHeight, cellW, cellH);
@@ -820,13 +874,7 @@ export default function BoothRoomPage() {
           ctx.roundRect(x, y, cellW, cellH, Math.round(W * 0.022));
           ctx.clip();
         }
-        if (tile.isLocal) {
-          ctx.translate(x + cellW, y);
-          ctx.scale(-1, 1);
-          ctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, cellW, cellH);
-        } else {
-          ctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, x, y, cellW, cellH);
-        }
+        ctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, x, y, cellW, cellH);
         ctx.restore();
       });
     }
@@ -1077,9 +1125,7 @@ export default function BoothRoomPage() {
                 <div
                   className="relative aspect-[4/3] overflow-hidden rounded-[18px] bg-[var(--t-dark-soft)]"
                   style={
-                    activeBackdrop.id !== "none" && !seamless
-                      ? { background: activeBackdrop.css }
-                      : undefined
+                    activeBackdrop.id !== "none" ? { background: activeBackdrop.css } : undefined
                   }
                 >
                   <div
@@ -1133,7 +1179,7 @@ export default function BoothRoomPage() {
                               if (el) videoElsRef.current.set(tile.id, el);
                               else videoElsRef.current.delete(tile.id);
                             }}
-                            className={`h-full w-full object-cover ${tile.isLocal ? "scale-x-[-1]" : ""}`}
+                            className="h-full w-full object-cover"
                             style={{ filter: activeFilter.css }}
                           />
                           <span
@@ -1292,11 +1338,11 @@ export default function BoothRoomPage() {
                     <button
                       key={bg.id}
                       type="button"
-                      disabled={controlsLocked || seamless}
-                      aria-pressed={!seamless && bg.id === backdropId}
+                      disabled={controlsLocked}
+                      aria-pressed={bg.id === backdropId}
                       onClick={() => selectBackdrop(bg.id)}
                       className={`rounded-full border px-3 py-1 text-[11px] font-bold transition disabled:opacity-45 ${
-                        !seamless && bg.id === backdropId
+                        bg.id === backdropId
                           ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
                           : "border-white/20 text-white/65 hover:text-white"
                       }`}
@@ -1417,9 +1463,10 @@ export default function BoothRoomPage() {
                 <div className="flex rounded-full border border-white/20 bg-black/25 p-0.5 text-[11px] font-bold">
                   <button
                     type="button"
+                    disabled={controlsLocked}
                     aria-pressed={previewTab === "strip"}
-                    onClick={() => setPreviewTab("strip")}
-                    className={`rounded-full px-3 py-1 transition ${
+                    onClick={() => selectPreviewTab("strip")}
+                    className={`rounded-full px-3 py-1 transition disabled:opacity-45 ${
                       previewTab === "strip"
                         ? "bg-[var(--t-gold)] text-[var(--t-dark)]"
                         : "text-white/70 hover:text-white"
@@ -1429,9 +1476,10 @@ export default function BoothRoomPage() {
                   </button>
                   <button
                     type="button"
+                    disabled={controlsLocked}
                     aria-pressed={previewTab === "gif"}
-                    onClick={() => setPreviewTab("gif")}
-                    className={`rounded-full px-3 py-1 transition ${
+                    onClick={() => selectPreviewTab("gif")}
+                    className={`rounded-full px-3 py-1 transition disabled:opacity-45 ${
                       previewTab === "gif"
                         ? "bg-[var(--t-gold)] text-[var(--t-dark)]"
                         : "text-white/70 hover:text-white"
@@ -1491,9 +1539,10 @@ export default function BoothRoomPage() {
                             <div className="flex gap-1.5">
                               <button
                                 type="button"
+                                disabled={controlsLocked}
                                 aria-pressed={gifStyle === "strip"}
-                                onClick={() => setGifStyle("strip")}
-                                className={`flex-1 rounded-full border px-3 py-1 text-[11px] font-bold transition ${
+                                onClick={() => selectGifStyle("strip")}
+                                className={`flex-1 rounded-full border px-3 py-1 text-[11px] font-bold transition disabled:opacity-45 ${
                                   gifStyle === "strip"
                                     ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
                                     : "border-white/20 text-white/70 hover:border-white/40 hover:text-white"
@@ -1503,9 +1552,10 @@ export default function BoothRoomPage() {
                               </button>
                               <button
                                 type="button"
+                                disabled={controlsLocked}
                                 aria-pressed={gifStyle === "plain"}
-                                onClick={() => setGifStyle("plain")}
-                                className={`flex-1 rounded-full border px-3 py-1 text-[11px] font-bold transition ${
+                                onClick={() => selectGifStyle("plain")}
+                                className={`flex-1 rounded-full border px-3 py-1 text-[11px] font-bold transition disabled:opacity-45 ${
                                   gifStyle === "plain"
                                     ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
                                     : "border-white/20 text-white/70 hover:border-white/40 hover:text-white"
