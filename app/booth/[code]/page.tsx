@@ -1189,8 +1189,8 @@ export default function BoothRoomPage() {
                               if (el) videoElsRef.current.set(tile.id, el);
                               else videoElsRef.current.delete(tile.id);
                             }}
-                            className="h-full w-full scale-x-[-1] object-cover"
-                            style={{ filter: activeFilter.css }}
+                            className="h-full w-full object-cover"
+                            style={{ filter: activeFilter.css, transform: "scaleX(-1)" }}
                           />
                           <span
                             className={`absolute bottom-2.5 rounded-full bg-[var(--t-dark-soft)]/75 px-2.5 py-0.5 text-[10px] font-semibold text-white ${
