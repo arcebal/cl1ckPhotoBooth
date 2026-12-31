@@ -87,7 +87,15 @@ type SyncMessage =
   | { type: "countdown"; value: number | null }
   | { type: "clear"; slot: number }
   | { type: "reset" }
-  | { type: "shotStart"; id: string; slot: number; nextActiveShot: number; total: number; silent?: boolean }
+  | {
+      type: "shotStart";
+      id: string;
+      slot: number;
+      nextActiveShot: number;
+      total: number;
+      silent?: boolean;
+      clipIndex?: number;
+    }
   | { type: "shotChunk"; id: string; index: number; data: string };
 
 const CHUNK_SIZE = 10_000;
@@ -219,6 +227,7 @@ export default function BoothRoomPage() {
         parts: string[];
         received: number;
         silent?: boolean;
+        clipIndex?: number;
       }
     >
   >(new Map());
@@ -241,11 +250,12 @@ export default function BoothRoomPage() {
     slot: number,
     dataUrl: string,
     nextActiveShot: number,
-    silent = false
+    silent = false,
+    clipIndex?: number
   ) {
     const shotId = crypto.randomUUID().slice(0, 8);
     const total = Math.ceil(dataUrl.length / CHUNK_SIZE);
-    broadcast({ type: "shotStart", id: shotId, slot, nextActiveShot, total, silent });
+    broadcast({ type: "shotStart", id: shotId, slot, nextActiveShot, total, silent, clipIndex });
     for (let index = 0; index < total; index++) {
       broadcast({
         type: "shotChunk",
@@ -555,7 +565,15 @@ export default function BoothRoomPage() {
             broadcast({ type: "seamless", enabled: state.seamless });
             broadcast({ type: "activeShot", slot: state.activeShot });
             state.photos.forEach((dataUrl, slot) => {
-              if (dataUrl) sendChunkedShot(slot, dataUrl, state.activeShot, true);
+              if (dataUrl) {
+                sendChunkedShot(slot, dataUrl, state.activeShot, true);
+                const clip = motionClipsRef.current[slot];
+                if (clip && clip.length > 1) {
+                  clip.slice(1).forEach((frame, offset) => {
+                    sendChunkedShot(slot, frame, state.activeShot, true, offset + 1);
+                  });
+                }
+              }
             });
             broadcast({ type: "gifStyle", style: state.gifStyle });
             broadcast({ type: "previewTab", tab: state.previewTab });
@@ -568,12 +586,18 @@ export default function BoothRoomPage() {
               next[msg.slot] = null;
               return next;
             });
+            setMotionClips((prev) => {
+              const next = [...prev];
+              next[msg.slot] = null;
+              return next;
+            });
             setActiveShot(msg.slot);
             setPreviewSlot((cur) => (cur === msg.slot ? null : cur));
             setPhase("capture");
             setStripPreviewUrl(null);
           } else if (msg.type === "reset") {
             setPhotos([null, null, null, null]);
+            setMotionClips([null, null, null, null]);
             setActiveShot(0);
             setPreviewSlot(null);
             setPhase("capture");
@@ -587,6 +611,7 @@ export default function BoothRoomPage() {
               parts: new Array<string>(msg.total),
               received: 0,
               silent: msg.silent,
+              clipIndex: msg.clipIndex,
             });
           } else if (msg.type === "shotChunk") {
             const entry = incomingShotsRef.current.get(msg.id);
@@ -605,6 +630,18 @@ export default function BoothRoomPage() {
               const dataUrl = entry.parts.join("");
               incomingShotsRef.current.delete(msg.id);
               if (!dataUrl.startsWith("data:image/jpeg;base64,")) return;
+              if (typeof entry.clipIndex === "number" && entry.clipIndex >= 1 && entry.clipIndex <= 4) {
+                setMotionClips((prev) => {
+                  const next = [...prev];
+                  const hero = latestStateRef.current.photos[entry.slot];
+                  const existing = next[entry.slot] ? [...next[entry.slot]!] : hero ? [hero] : [];
+                  existing[entry.clipIndex!] = dataUrl;
+                  next[entry.slot] = existing;
+                  motionClipsRef.current = next;
+                  return next;
+                });
+                return;
+              }
               setPhotos((prev) => {
                 const next = [...prev];
                 next[entry.slot] = dataUrl;
@@ -892,15 +929,21 @@ export default function BoothRoomPage() {
     return canvas.toDataURL("image/jpeg", quality);
   }
 
-  function recordMotionBurst(slot: number, heroUrl: string) {
-    // Capture 2 quick follow-up mini-frames so each strip slot animates as a real boomerang locally.
+  function recordMotionBurst(slot: number, heroUrl: string, nextSlot: number) {
+    // Capture 2 quick follow-up mini-frames and sync them so guests see real boomerang motion too.
     const frames: string[] = [heroUrl];
     window.setTimeout(() => {
-      const f1 = renderCombinedFrame(320, 240, 0.58);
-      if (f1) frames.push(f1);
+      const f1 = renderCombinedFrame(320, 240, 0.52);
+      if (f1) {
+        frames.push(f1);
+        sendChunkedShot(slot, f1, nextSlot, true, 1);
+      }
       window.setTimeout(() => {
-        const f2 = renderCombinedFrame(320, 240, 0.58);
-        if (f2) frames.push(f2);
+        const f2 = renderCombinedFrame(320, 240, 0.52);
+        if (f2) {
+          frames.push(f2);
+          sendChunkedShot(slot, f2, nextSlot, true, 2);
+        }
         const nextClips = [...motionClipsRef.current];
         nextClips[slot] = frames;
         motionClipsRef.current = nextClips;
@@ -930,7 +973,7 @@ export default function BoothRoomPage() {
     triggerFlash();
     setFeedback({ kind: "info", text: `Saved shared shot ${slot + 1}.` });
     sendChunkedShot(slot, dataUrl, nextSlot);
-    recordMotionBurst(slot, dataUrl);
+    recordMotionBurst(slot, dataUrl, nextSlot);
     return next;
   }
 

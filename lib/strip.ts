@@ -345,11 +345,14 @@ export async function renderBoomerangGif(options: {
 
   const { GIFEncoder, quantize, applyPalette } = await import("gifenc");
 
-  // Build ping-pong clip sequence per slot (or detect if no slot has real burst motion).
-  const hasRealMotion = Boolean(motionClips?.some((clip) => clip && clip.length >= 2));
+  // Build ping-pong clip sequence per slot (filtering sparse slots if burst chunks arrive out of order).
+  const cleanClips = [0, 1, 2, 3].map((slot) =>
+    (motionClips?.[slot] ?? []).filter((u): u is string => Boolean(u))
+  );
+  const hasRealMotion = cleanClips.some((clip) => clip.length >= 2);
   const slotUrls: string[][] = [0, 1, 2, 3].map((slot) => {
-    const clip = motionClips?.[slot];
-    if (clip && clip.length >= 2) {
+    const clip = cleanClips[slot];
+    if (clip.length >= 2) {
       const pingPong = [...clip];
       for (let i = clip.length - 2; i > 0; i--) pingPong.push(clip[i]);
       return pingPong;
@@ -505,9 +508,9 @@ export async function renderBoomerangGif(options: {
         ctx.save();
         ctx.filter = filterCss;
         ctx.drawImage(img, crop.sx, crop.sy, crop.sw, crop.sh, x, y, w, h);
-        // If falling back to static images (no burst motion), softly dim inactive slots so loop pulses.
+        // If falling back to static images (no burst motion), use a gentle dim instead of harsh flashing.
         if (highlightSlot !== null && highlightSlot !== i) {
-          ctx.fillStyle = "rgba(0,0,0,0.38)";
+          ctx.fillStyle = "rgba(0,0,0,0.14)";
           ctx.fillRect(x, y, w, h);
         }
         ctx.restore();
