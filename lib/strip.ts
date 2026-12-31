@@ -121,7 +121,7 @@ function triggerDownload(filename: string, href: string) {
   a.click();
 }
 
-function stripFilename(ext: "jpg" | "pdf"): string {
+function stripFilename(ext: "jpg" | "pdf" | "gif"): string {
   const now = new Date();
   const yyyy = now.getFullYear();
   const mm = String(now.getMonth() + 1).padStart(2, "0");
@@ -326,6 +326,250 @@ export async function saveStripPdf(
   });
   pdf.addImage(dataUrl, "JPEG", 0, 0, design.width, design.height);
   pdf.save(stripFilename("pdf"));
+}
+
+export type GifStyle = "strip" | "plain";
+
+export async function renderBoomerangGif(options: {
+  photos: Array<string | null>;
+  motionClips?: Array<string[] | null>;
+  filterCss: string;
+  designId: StripDesignId;
+  style: GifStyle;
+}): Promise<{ blob: Blob; url: string }> {
+  const { photos, motionClips, filterCss, designId, style } = options;
+  const heroSources = photos.filter((p): p is string => Boolean(p));
+  if (heroSources.length < 2) {
+    throw new Error("Capture at least 2 photos to create a boomerang GIF.");
+  }
+
+  const { GIFEncoder, quantize, applyPalette } = await import("gifenc");
+
+  // Build ping-pong clip sequence per slot (or detect if no slot has real burst motion).
+  const hasRealMotion = Boolean(motionClips?.some((clip) => clip && clip.length >= 2));
+  const slotUrls: string[][] = [0, 1, 2, 3].map((slot) => {
+    const clip = motionClips?.[slot];
+    if (clip && clip.length >= 2) {
+      const pingPong = [...clip];
+      for (let i = clip.length - 2; i > 0; i--) pingPong.push(clip[i]);
+      return pingPong;
+    }
+    const hero = photos[slot];
+    return hero ? [hero] : [];
+  });
+
+  // Preload unique image URLs once so rendering stays fast.
+  const imgCache = new Map<string, HTMLImageElement>();
+  const uniqueUrls = new Set<string>();
+  slotUrls.forEach((arr) => arr.forEach((u) => uniqueUrls.add(u)));
+  heroSources.forEach((u) => uniqueUrls.add(u));
+  await Promise.all(
+    Array.from(uniqueUrls).map(async (u) => {
+      try {
+        imgCache.set(u, await loadImage(u));
+      } catch {
+        // Ignore broken individual frame.
+      }
+    })
+  );
+
+  // Determine canvas dimensions (scaled half-res for strip so GIF encodes fast & stays small).
+  const baseDesign = STRIP_DESIGNS.find((d) => d.id === designId) ?? STRIP_DESIGNS[0];
+  const theme = getCurrentClientTheme();
+  const design: StripDesign =
+    baseDesign.id === "classic"
+      ? {
+          ...baseDesign,
+          background: theme.bgCream,
+          accentBar: theme.accentRed,
+          titleColor: theme.isDark ? theme.text : theme.darkGreen,
+          subtitleColor: theme.muted,
+          slotTextColor: theme.darkGreen,
+        }
+      : baseDesign.id === "vertical"
+        ? {
+            ...baseDesign,
+            background: theme.card,
+            accentBar: theme.accentGold,
+            titleColor: theme.isDark ? theme.text : theme.darkGreen,
+            subtitleColor: theme.muted,
+            slotTextColor: theme.darkGreen,
+          }
+        : {
+            ...baseDesign,
+            background: theme.darkGreen,
+            accentBar: theme.accentGold,
+            titleColor: "#f8f3e9",
+            subtitleColor: theme.accentGold,
+            slotBg: theme.darkSoft,
+            slotTextColor: theme.accentGold,
+          };
+
+  const scale = style === "strip" ? 0.5 : 1;
+  const W = style === "strip" ? Math.round(design.width * scale) : 640;
+  const H = style === "strip" ? Math.round(design.height * scale) : 480;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) throw new Error("Canvas is not supported in this browser.");
+
+  // Compute slot geometry for both "strip" and borderless "plain" 2x2 grid.
+  const slots: Array<{ x: number; y: number; w: number; h: number }> = [];
+  if (style === "plain") {
+    const cw = W / 2;
+    const ch = H / 2;
+    slots.push(
+      { x: 0, y: 0, w: cw, h: ch },
+      { x: cw, y: 0, w: cw, h: ch },
+      { x: 0, y: ch, w: cw, h: ch },
+      { x: cw, y: ch, w: cw, h: ch }
+    );
+  } else if (design.layout === "horizontal") {
+    const margin = 52 * scale;
+    const gap = 24 * scale;
+    const top = 178 * scale;
+    const w = (W - margin * 2 - gap * 3) / 4;
+    const h = Math.round((w * 3) / 4);
+    for (let i = 0; i < 4; i++) slots.push({ x: margin + i * (w + gap), y: top, w, h });
+  } else {
+    const margin = 52 * scale;
+    const gap = 26 * scale;
+    const top = 66 * scale;
+    const w = W - margin * 2;
+    const h = Math.round((w * 3) / 4);
+    for (let i = 0; i < 4; i++) slots.push({ x: margin, y: top + i * (h + gap), w, h });
+  }
+
+  const dateLabel = new Date().toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+
+  function drawFrame(frameIdx: number, highlightSlot: number | null) {
+    if (!ctx) return;
+    if (style === "plain") {
+      ctx.fillStyle = "#111111";
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      ctx.fillStyle = design.background;
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = design.accentBar;
+      ctx.fillRect(0, 0, W, Math.max(4, Math.round(18 * scale)));
+
+      if (design.layout === "horizontal") {
+        const margin = 52 * scale;
+        ctx.fillStyle = design.titleColor;
+        ctx.font = `700 ${Math.round(46 * scale)}px Georgia, serif`;
+        ctx.fillText("cl1ck", margin, 92 * scale);
+        ctx.fillStyle = design.subtitleColor;
+        ctx.font = `500 ${Math.round(22 * scale)}px system-ui, sans-serif`;
+        ctx.fillText(theme.stripSubtitle, margin, 130 * scale);
+        ctx.textAlign = "right";
+        ctx.fillText(dateLabel, W - margin, 130 * scale);
+        ctx.textAlign = "left";
+      } else {
+        ctx.textAlign = "center";
+        ctx.fillStyle = design.titleColor;
+        ctx.font = `700 ${Math.round(44 * scale)}px Georgia, serif`;
+        ctx.fillText("cl1ck", W / 2, H - 134 * scale);
+        ctx.fillStyle = design.subtitleColor;
+        ctx.font = `500 ${Math.round(20 * scale)}px system-ui, sans-serif`;
+        ctx.fillText(`${theme.stripSubtitle} · ${dateLabel}`, W / 2, H - 90 * scale);
+        ctx.textAlign = "left";
+      }
+    }
+
+    for (let i = 0; i < slots.length; i++) {
+      const { x, y, w, h } = slots[i];
+      if (style === "strip") {
+        ctx.fillStyle = design.frameBg;
+        const pad = 12 * scale;
+        if (design.layout === "horizontal") {
+          ctx.fillRect(x - pad, y - pad, w + pad * 2, h + 112 * scale);
+        } else {
+          ctx.fillRect(x - pad, y - pad, w + pad * 2, h + pad * 2);
+        }
+      }
+
+      const clip = slotUrls[i];
+      const src = clip.length > 0 ? clip[frameIdx % clip.length] : null;
+      const img = src ? imgCache.get(src) : undefined;
+      if (!img) {
+        ctx.fillStyle = design.slotBg;
+        ctx.fillRect(x, y, w, h);
+      } else {
+        const crop = coverCropRect(img.naturalWidth || img.width, img.naturalHeight || img.height, w, h);
+        ctx.save();
+        ctx.filter = filterCss;
+        ctx.drawImage(img, crop.sx, crop.sy, crop.sw, crop.sh, x, y, w, h);
+        // If falling back to static images (no burst motion), softly dim inactive slots so loop pulses.
+        if (highlightSlot !== null && highlightSlot !== i) {
+          ctx.fillStyle = "rgba(0,0,0,0.38)";
+          ctx.fillRect(x, y, w, h);
+        }
+        ctx.restore();
+      }
+
+      if (style === "strip" && design.layout === "horizontal") {
+        ctx.fillStyle = "#8a8f84";
+        ctx.font = `600 ${Math.round(18 * scale)}px system-ui, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.fillText(String(i + 1).padStart(2, "0"), x + w / 2, y + h + 62 * scale);
+        ctx.textAlign = "left";
+      }
+    }
+  }
+
+  const maxClipLen = Math.max(...slotUrls.map((c) => c.length), 1);
+  const framePlan: Array<{ idx: number; highlight: number | null; delay: number }> = hasRealMotion
+    ? Array.from({ length: maxClipLen }, (_, idx) => ({ idx, highlight: null, delay: 190 }))
+    : [0, 1, 2, 3, 2, 1].map((slot, idx) => ({ idx, highlight: slot, delay: 320 }));
+
+  const gif = GIFEncoder();
+  for (let i = 0; i < framePlan.length; i++) {
+    const step = framePlan[i];
+    drawFrame(step.idx, step.highlight);
+    const { data } = ctx.getImageData(0, 0, W, H);
+    const palette = quantize(data, 256);
+    const index = applyPalette(data, palette);
+    gif.writeFrame(index, W, H, {
+      palette,
+      delay: step.delay,
+      ...(i === 0 ? { repeat: 0 } : {}),
+    });
+  }
+  gif.finish();
+
+  const bytes = gif.bytes();
+  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  const blob = new Blob([buffer], { type: "image/gif" });
+  const url = URL.createObjectURL(blob);
+  return { blob, url };
+}
+
+export function downloadBlobUrl(url: string, ext: "jpg" | "pdf" | "gif") {
+  triggerDownload(stripFilename(ext), url);
+}
+
+export async function saveStripGif(
+  photos: Array<string | null>,
+  filterCss: string,
+  designId: StripDesignId = "classic",
+  style: GifStyle = "strip",
+  motionClips?: Array<string[] | null>
+): Promise<void> {
+  const { url } = await renderBoomerangGif({
+    photos,
+    motionClips,
+    filterCss,
+    designId,
+    style,
+  });
+  triggerDownload(stripFilename("gif"), url);
+  URL.revokeObjectURL(url);
 }
 
 export async function printStrip(

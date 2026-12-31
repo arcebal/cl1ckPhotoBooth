@@ -14,10 +14,14 @@ import { saveSessionToCloud } from "@/lib/supabase/sessions";
 import {
   FILTERS,
   STRIP_DESIGNS,
+  type GifStyle,
   type StripDesignId,
   composeStrip,
   coverCropRect,
+  downloadBlobUrl,
   printStrip,
+  renderBoomerangGif,
+  saveStripGif,
   saveStripJpeg,
   saveStripPdf,
 } from "@/lib/strip";
@@ -64,6 +68,7 @@ type SyncMessage =
   | { type: "hostLock"; locked: boolean }
   | { type: "phase"; phase: "capture" | "preview" }
   | { type: "backdrop"; id: BackdropId }
+  | { type: "seamless"; enabled: boolean }
   | { type: "syncRequest" }
   | { type: "countdown"; value: number | null }
   | { type: "clear"; slot: number }
@@ -102,6 +107,12 @@ export default function BoothRoomPage() {
   const [phase, setPhase] = useState<"capture" | "preview">("capture");
   const [stripPreviewUrl, setStripPreviewUrl] = useState<string | null>(null);
   const [stripZoomOpen, setStripZoomOpen] = useState(false);
+  const [previewTab, setPreviewTab] = useState<"strip" | "gif">("strip");
+  const [gifStyle, setGifStyle] = useState<GifStyle>("strip");
+  const [gifPreviewUrl, setGifPreviewUrl] = useState<string | null>(null);
+  const [gifRendering, setGifRendering] = useState(false);
+  const [motionClips, setMotionClips] = useState<Array<string[] | null>>([null, null, null, null]);
+  const [seamless, setSeamless] = useState(false);
   const [displayName, setDisplayName] = useState(initialName);
   const autoStartedRef = useRef(false);
   const [connecting, setJoining] = useState(false);
@@ -133,6 +144,7 @@ export default function BoothRoomPage() {
     timerEnabled,
     hostLock,
     backdropId,
+    seamless,
     phase,
   });
   useEffect(() => {
@@ -144,13 +156,27 @@ export default function BoothRoomPage() {
       timerEnabled,
       hostLock,
       backdropId,
+      seamless,
       phase,
     };
-  }, [photos, activeShot, filterIndex, designId, timerEnabled, hostLock, backdropId, phase]);
+  }, [photos, activeShot, filterIndex, designId, timerEnabled, hostLock, backdropId, seamless, phase]);
+
+  const motionClipsRef = useRef<Array<string[] | null>>(motionClips);
+  const gifPreviewKeyRef = useRef<string>("");
+  const gifUrlRef = useRef<string | null>(null);
+  useEffect(() => {
+    motionClipsRef.current = motionClips;
+  }, [motionClips]);
+  useEffect(() => {
+    return () => {
+      if (gifUrlRef.current) URL.revokeObjectURL(gifUrlRef.current);
+    };
+  }, []);
 
   const roomRef = useRef<Room | null>(null);
   const videoElsRef = useRef<Map<string, HTMLVideoElement>>(new Map());
   const countdownTimerRef = useRef<number | null>(null);
+  const autoNextTimerRef = useRef<number | null>(null);
   const incomingShotsRef = useRef<
     Map<
       string,
@@ -216,6 +242,13 @@ export default function BoothRoomPage() {
     broadcast({ type: "backdrop", id });
   }
 
+  function toggleSeamless() {
+    if (controlsLocked) return;
+    const next = !seamless;
+    setSeamless(next);
+    broadcast({ type: "seamless", enabled: next });
+  }
+
   function toggleHostLock() {
     if (!isHost) return;
     const next = !hostLock;
@@ -251,6 +284,11 @@ export default function BoothRoomPage() {
       next[slot] = null;
       return next;
     });
+    setMotionClips((prev) => {
+      const next = [...prev];
+      next[slot] = null;
+      return next;
+    });
     setActiveShot(slot);
     if (previewSlot === slot) setPreviewSlot(null);
     setPhase("capture");
@@ -258,13 +296,34 @@ export default function BoothRoomPage() {
     broadcast({ type: "clear", slot });
   }
 
+  function cancelCountdown(shouldBroadcast = false) {
+    if (countdownTimerRef.current !== null) {
+      window.clearInterval(countdownTimerRef.current);
+      countdownTimerRef.current = null;
+    }
+    if (autoNextTimerRef.current !== null) {
+      window.clearTimeout(autoNextTimerRef.current);
+      autoNextTimerRef.current = null;
+    }
+    setCountdown(null);
+    if (shouldBroadcast) broadcast({ type: "countdown", value: null });
+  }
+
   function resetAll() {
     if (controlsLocked) return;
+    cancelCountdown(true);
     setPhotos([null, null, null, null]);
+    setMotionClips([null, null, null, null]);
     setActiveShot(0);
     setPreviewSlot(null);
     setPhase("capture");
     setStripPreviewUrl(null);
+    setPreviewTab("strip");
+    if (gifUrlRef.current) {
+      URL.revokeObjectURL(gifUrlRef.current);
+      gifUrlRef.current = null;
+    }
+    setGifPreviewUrl(null);
     setFeedback(null);
     broadcast({ type: "reset" });
   }
@@ -292,6 +351,40 @@ export default function BoothRoomPage() {
       cancelled = true;
     };
   }, [phase, photos, activeFilter.css, designId, completed, notify]);
+
+  // Render live animated Boomerang GIF whenever user switches to the Boomerang preview tab.
+  useEffect(() => {
+    if (phase !== "preview" || previewTab !== "gif" || completed < 4) return;
+    let cancelled = false;
+    const key = `${gifStyle}|${designId}|${activeFilter.css}`;
+    setGifRendering(true);
+    renderBoomerangGif({
+      photos,
+      motionClips,
+      filterCss: activeFilter.css,
+      designId,
+      style: gifStyle,
+    })
+      .then(({ url }) => {
+        if (cancelled) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        if (gifUrlRef.current) URL.revokeObjectURL(gifUrlRef.current);
+        gifUrlRef.current = url;
+        gifPreviewKeyRef.current = key;
+        setGifPreviewUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) notify("error", "Could not render boomerang GIF preview.");
+      })
+      .finally(() => {
+        if (!cancelled) setGifRendering(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [phase, previewTab, gifStyle, designId, activeFilter.css, photos, motionClips, completed, notify]);
 
   function stopAndDisconnect(room: Room | null) {
     if (!room) return;
@@ -391,6 +484,8 @@ export default function BoothRoomPage() {
             setPhase(msg.phase);
           } else if (msg.type === "backdrop" && msg.id) {
             setBackdropId(msg.id);
+          } else if (msg.type === "seamless" && typeof msg.enabled === "boolean") {
+            setSeamless(msg.enabled);
           } else if (msg.type === "syncRequest" && isHost) {
             // Reply with full current booth state for late-joining guests.
             const state = latestStateRef.current;
@@ -399,6 +494,7 @@ export default function BoothRoomPage() {
             broadcast({ type: "timer", enabled: state.timerEnabled });
             broadcast({ type: "hostLock", locked: state.hostLock });
             broadcast({ type: "backdrop", id: state.backdropId });
+            broadcast({ type: "seamless", enabled: state.seamless });
             broadcast({ type: "activeShot", slot: state.activeShot });
             state.photos.forEach((dataUrl, slot) => {
               if (dataUrl) sendChunkedShot(slot, dataUrl, state.activeShot, true);
@@ -562,19 +658,11 @@ export default function BoothRoomPage() {
     }
   }
 
-  function handleShutter() {
-    if (countdown !== null) return;
-    // If inspecting a captured shot, "Retake" returns to live view without snapping yet.
-    if (previewSlot !== null) {
-      setActiveShot(previewSlot);
-      setPreviewSlot(null);
-      return;
-    }
-    if (!timerEnabled) {
-      captureCombinedShot();
-      return;
-    }
+  function startCountdownForSlot(slot: number) {
     let remaining = 3;
+    setActiveShot(slot);
+    latestStateRef.current.activeShot = slot;
+    broadcast({ type: "activeShot", slot });
     setCountdown(remaining);
     broadcast({ type: "countdown", value: remaining });
     countdownTimerRef.current = window.setInterval(() => {
@@ -590,11 +678,44 @@ export default function BoothRoomPage() {
       }
       setCountdown(null);
       broadcast({ type: "countdown", value: null });
-      captureCombinedShot();
+      const nextPhotos = captureCombinedShot(slot);
+      if (!nextPhotos) return;
+      const hasEmpty = nextPhotos.some((p) => p === null);
+      if (latestStateRef.current.timerEnabled && hasEmpty) {
+        const after = nextPhotos.findIndex((p, i) => i > slot && p === null);
+        const first = nextPhotos.findIndex((p) => p === null);
+        const nextSlot = after !== -1 ? after : first !== -1 ? first : slot;
+        autoNextTimerRef.current = window.setTimeout(() => {
+          autoNextTimerRef.current = null;
+          startCountdownForSlot(nextSlot);
+        }, 650);
+      }
     }, 1000);
   }
 
-  function captureCombinedShot() {
+  function handleShutter() {
+    if (countdown !== null || autoNextTimerRef.current !== null) {
+      cancelCountdown(true);
+      return;
+    }
+    // If inspecting a captured shot, "Retake" returns to live view without snapping yet.
+    if (previewSlot !== null) {
+      setActiveShot(previewSlot);
+      setPreviewSlot(null);
+      return;
+    }
+    if (!timerEnabled) {
+      captureCombinedShot();
+      return;
+    }
+    startCountdownForSlot(latestStateRef.current.activeShot);
+  }
+
+  function renderCombinedFrame(
+    W: number,
+    H: number,
+    quality: number
+  ): string | null {
     const activeVideos = tiles
       .map((tile) => ({
         tile,
@@ -604,25 +725,22 @@ export default function BoothRoomPage() {
         Boolean(item.el && item.el.videoWidth > 0 && item.el.videoHeight > 0)
       );
 
-    if (activeVideos.length === 0) {
-      setFeedback({ kind: "error", text: "Waiting for camera video before taking a shot." });
-      return;
-    }
+    if (activeVideos.length === 0) return null;
 
-    // Combine all participants side-by-side into a single 800x600 frame so it
-    // stays crisp for strip slots AND small enough to sync over LiveKit DataChannel.
-    const W = 800;
-    const H = 600;
     const canvas = document.createElement("canvas");
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!ctx) return null;
 
-    if (activeBackdrop.id !== "none") {
+    const isSeamless = latestStateRef.current.seamless && activeVideos.length >= 2;
+    const bgId = latestStateRef.current.backdropId;
+    const bg = BACKDROPS.find((b) => b.id === bgId) ?? BACKDROPS[0];
+
+    if (bg.id !== "none" && !isSeamless) {
       const grad = ctx.createLinearGradient(0, 0, W, H);
-      grad.addColorStop(0, resolveCanvasColor(activeBackdrop.canvasA, "#173f31"));
-      grad.addColorStop(1, resolveCanvasColor(activeBackdrop.canvasB, "#f0ca61"));
+      grad.addColorStop(0, resolveCanvasColor(bg.canvasA, "#173f31"));
+      grad.addColorStop(1, resolveCanvasColor(bg.canvasB, "#f0ca61"));
       ctx.fillStyle = grad;
     } else {
       ctx.fillStyle = resolveCanvasColor("var(--t-dark)", "#173f31");
@@ -630,49 +748,140 @@ export default function BoothRoomPage() {
     ctx.fillRect(0, 0, W, H);
 
     const cols = activeVideos.length;
-    const pad = activeBackdrop.id !== "none" ? 20 : 0;
-    const cellW = (W - pad * (cols + 1)) / cols;
-    const cellH = H - pad * 2;
+    if (isSeamless) {
+      // Overlap touching edges and feather with an alpha gradient so the hard cut melts away.
+      const baseCellW = W / cols;
+      const overlap = baseCellW * 0.14;
+      const temp = document.createElement("canvas");
+      const tctx = temp.getContext("2d");
 
-    activeVideos.forEach(({ tile, el }, i) => {
-      const x = pad + i * (cellW + pad);
-      const y = pad;
-      const crop = coverCropRect(el.videoWidth, el.videoHeight, cellW, cellH);
-      ctx.save();
-      if (pad > 0) {
-        ctx.beginPath();
-        ctx.roundRect(x, y, cellW, cellH, 18);
-        ctx.clip();
-      }
-      if (tile.isLocal) {
-        ctx.translate(x + cellW, y);
-        ctx.scale(-1, 1);
-        ctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, cellW, cellH);
-      } else {
-        ctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, x, y, cellW, cellH);
-      }
-      ctx.restore();
-    });
+      activeVideos.forEach(({ tile, el }, i) => {
+        const leftOverlap = i > 0 ? overlap : 0;
+        const rightOverlap = i < cols - 1 ? overlap : 0;
+        const x = i * baseCellW - leftOverlap;
+        const cellW = baseCellW + leftOverlap + rightOverlap;
+        const crop = coverCropRect(el.videoWidth, el.videoHeight, cellW, H);
 
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.68);
-    const next = [...photos];
-    next[activeShot] = dataUrl;
-    const after = next.findIndex((p, i) => i > activeShot && p === null);
+        if (tctx && (leftOverlap > 0 || rightOverlap > 0)) {
+          temp.width = Math.ceil(cellW);
+          temp.height = H;
+          tctx.clearRect(0, 0, temp.width, temp.height);
+          tctx.save();
+          if (tile.isLocal) {
+            tctx.translate(cellW, 0);
+            tctx.scale(-1, 1);
+          }
+          tctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, cellW, H);
+          tctx.restore();
+
+          // Soft linear alpha mask on inner touching edges.
+          tctx.save();
+          tctx.globalCompositeOperation = "destination-in";
+          const mask = tctx.createLinearGradient(0, 0, cellW, 0);
+          const leftStop = leftOverlap > 0 ? (leftOverlap * 1.4) / cellW : 0;
+          const rightStop = rightOverlap > 0 ? 1 - (rightOverlap * 1.4) / cellW : 1;
+          mask.addColorStop(0, leftOverlap > 0 ? "rgba(0,0,0,0)" : "rgba(0,0,0,1)");
+          if (leftOverlap > 0) mask.addColorStop(Math.min(leftStop, 0.45), "rgba(0,0,0,1)");
+          if (rightOverlap > 0) mask.addColorStop(Math.max(rightStop, 0.55), "rgba(0,0,0,1)");
+          mask.addColorStop(1, rightOverlap > 0 ? "rgba(0,0,0,0)" : "rgba(0,0,0,1)");
+          tctx.fillStyle = mask;
+          tctx.fillRect(0, 0, temp.width, H);
+          tctx.restore();
+
+          ctx.drawImage(temp, x, 0);
+        } else {
+          ctx.save();
+          if (tile.isLocal) {
+            ctx.translate(x + cellW, 0);
+            ctx.scale(-1, 1);
+          }
+          ctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, cellW, H);
+          ctx.restore();
+        }
+      });
+
+      // Shared warm vignette across the whole combined frame to unify different room lighting.
+      const vig = ctx.createRadialGradient(W / 2, H / 2, W * 0.25, W / 2, H / 2, W * 0.68);
+      vig.addColorStop(0, "rgba(255,244,224,0.06)");
+      vig.addColorStop(1, "rgba(0,0,0,0.28)");
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      const pad = bg.id !== "none" ? Math.round(W * 0.025) : 0;
+      const cellW = (W - pad * (cols + 1)) / cols;
+      const cellH = H - pad * 2;
+      activeVideos.forEach(({ tile, el }, i) => {
+        const x = pad + i * (cellW + pad);
+        const y = pad;
+        const crop = coverCropRect(el.videoWidth, el.videoHeight, cellW, cellH);
+        ctx.save();
+        if (pad > 0) {
+          ctx.beginPath();
+          ctx.roundRect(x, y, cellW, cellH, Math.round(W * 0.022));
+          ctx.clip();
+        }
+        if (tile.isLocal) {
+          ctx.translate(x + cellW, y);
+          ctx.scale(-1, 1);
+          ctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, cellW, cellH);
+        } else {
+          ctx.drawImage(el, crop.sx, crop.sy, crop.sw, crop.sh, x, y, cellW, cellH);
+        }
+        ctx.restore();
+      });
+    }
+
+    return canvas.toDataURL("image/jpeg", quality);
+  }
+
+  function recordMotionBurst(slot: number, heroUrl: string) {
+    // Capture 2 quick follow-up mini-frames so each strip slot animates as a real boomerang locally.
+    const frames: string[] = [heroUrl];
+    window.setTimeout(() => {
+      const f1 = renderCombinedFrame(320, 240, 0.58);
+      if (f1) frames.push(f1);
+      window.setTimeout(() => {
+        const f2 = renderCombinedFrame(320, 240, 0.58);
+        if (f2) frames.push(f2);
+        const nextClips = [...motionClipsRef.current];
+        nextClips[slot] = frames;
+        motionClipsRef.current = nextClips;
+        setMotionClips(nextClips);
+      }, 150);
+    }, 150);
+  }
+
+  function captureCombinedShot(slotOverride?: number): Array<string | null> | null {
+    const dataUrl = renderCombinedFrame(800, 600, 0.68);
+    if (!dataUrl) {
+      setFeedback({ kind: "error", text: "Waiting for camera video before taking a shot." });
+      return null;
+    }
+
+    const slot = slotOverride ?? latestStateRef.current.activeShot;
+    const next = [...latestStateRef.current.photos];
+    next[slot] = dataUrl;
+    const after = next.findIndex((p, i) => i > slot && p === null);
     const first = next.findIndex((p) => p === null);
-    const nextSlot = after !== -1 ? after : first !== -1 ? first : activeShot;
+    const nextSlot = after !== -1 ? after : first !== -1 ? first : slot;
 
+    latestStateRef.current.photos = next;
+    latestStateRef.current.activeShot = nextSlot;
     setPhotos(next);
     setActiveShot(nextSlot);
     triggerFlash();
-    setFeedback({ kind: "info", text: `Saved shared shot ${activeShot + 1}.` });
-    sendChunkedShot(activeShot, dataUrl, nextSlot);
+    setFeedback({ kind: "info", text: `Saved shared shot ${slot + 1}.` });
+    sendChunkedShot(slot, dataUrl, nextSlot);
+    recordMotionBurst(slot, dataUrl);
+    return next;
   }
 
-  async function runExport(action: "jpeg" | "pdf" | "print" | "cloud") {
+  async function runExport(action: "jpeg" | "pdf" | "gif" | "print" | "cloud") {
     if (completed < 4 || exporting) return;
     setExporting(true);
     setFeedback(null);
     const currentKey = `${designId}|${activeFilter.css}`;
+    const gifKey = `${gifStyle}|${designId}|${activeFilter.css}`;
     const cachedStrip =
       stripPreviewUrl && stripPreviewKeyRef.current === currentKey ? stripPreviewUrl : null;
     try {
@@ -680,6 +889,12 @@ export default function BoothRoomPage() {
         await saveStripJpeg(photos, activeFilter.css, designId, cachedStrip);
       } else if (action === "pdf") {
         await saveStripPdf(photos, activeFilter.css, designId, cachedStrip);
+      } else if (action === "gif") {
+        if (gifPreviewUrl && gifPreviewKeyRef.current === gifKey) {
+          downloadBlobUrl(gifPreviewUrl, "gif");
+        } else {
+          await saveStripGif(photos, activeFilter.css, designId, gifStyle, motionClips);
+        }
       } else if (action === "cloud") {
         const result = await saveSessionToCloud({
           mode: roomMode === "Group" ? "group" : "duo",
@@ -862,37 +1077,85 @@ export default function BoothRoomPage() {
                 <div
                   className="relative aspect-[4/3] overflow-hidden rounded-[18px] bg-[var(--t-dark-soft)]"
                   style={
-                    activeBackdrop.id !== "none" ? { background: activeBackdrop.css } : undefined
+                    activeBackdrop.id !== "none" && !seamless
+                      ? { background: activeBackdrop.css }
+                      : undefined
                   }
                 >
                   <div
-                    className={`grid h-full w-full ${activeBackdrop.id !== "none" ? "gap-3 p-3" : ""}`}
-                    style={{ gridTemplateColumns: `repeat(${Math.max(tiles.length, 1)}, minmax(0, 1fr))` }}
+                    className={`relative h-full w-full ${
+                      seamless && tiles.length >= 2
+                        ? "flex"
+                        : `grid ${activeBackdrop.id !== "none" ? "gap-3 p-3" : ""}`
+                    }`}
+                    style={
+                      seamless && tiles.length >= 2
+                        ? undefined
+                        : { gridTemplateColumns: `repeat(${Math.max(tiles.length, 1)}, minmax(0, 1fr))` }
+                    }
                   >
-                    {tiles.map((tile) => (
-                      <div
-                        key={tile.id}
-                        className={`relative h-full w-full overflow-hidden ${
-                          activeBackdrop.id !== "none" ? "rounded-2xl ring-2 ring-white/45 shadow-lg" : ""
-                        }`}
-                      >
-                        <video
-                          autoPlay
-                          muted={tile.isLocal}
-                          playsInline
-                          ref={(el) => {
-                            if (el) videoElsRef.current.set(tile.id, el);
-                            else videoElsRef.current.delete(tile.id);
-                          }}
-                          className={`h-full w-full object-cover ${tile.isLocal ? "scale-x-[-1]" : ""}`}
-                          style={{ filter: activeFilter.css }}
-                        />
-                        <span className="absolute bottom-2.5 left-2.5 rounded-full bg-[var(--t-dark-soft)]/75 px-2.5 py-0.5 text-[10px] font-semibold text-white">
-                          {tile.label}
-                        </span>
-                      </div>
-                    ))}
+                    {tiles.map((tile, i) => {
+                      const isSeamless = seamless && tiles.length >= 2;
+                      const maskLeft = isSeamless && i > 0;
+                      const maskRight = isSeamless && i < tiles.length - 1;
+                      const maskGrad =
+                        maskLeft && maskRight
+                          ? "linear-gradient(to right, transparent 0%, black 18%, black 82%, transparent 100%)"
+                          : maskLeft
+                            ? "linear-gradient(to right, transparent 0%, black 22%, black 100%)"
+                            : maskRight
+                              ? "linear-gradient(to right, black 0%, black 78%, transparent 100%)"
+                              : undefined;
+                      return (
+                        <div
+                          key={tile.id}
+                          className={`relative h-full overflow-hidden ${
+                            isSeamless
+                              ? "flex-1"
+                              : `w-full ${activeBackdrop.id !== "none" ? "rounded-2xl ring-2 ring-white/45 shadow-lg" : ""}`
+                          }`}
+                          style={
+                            isSeamless
+                              ? {
+                                  marginLeft: maskLeft ? "-7%" : undefined,
+                                  marginRight: maskRight ? "-7%" : undefined,
+                                  WebkitMaskImage: maskGrad,
+                                  maskImage: maskGrad,
+                                }
+                              : undefined
+                          }
+                        >
+                          <video
+                            autoPlay
+                            muted={tile.isLocal}
+                            playsInline
+                            ref={(el) => {
+                              if (el) videoElsRef.current.set(tile.id, el);
+                              else videoElsRef.current.delete(tile.id);
+                            }}
+                            className={`h-full w-full object-cover ${tile.isLocal ? "scale-x-[-1]" : ""}`}
+                            style={{ filter: activeFilter.css }}
+                          />
+                          <span
+                            className={`absolute bottom-2.5 rounded-full bg-[var(--t-dark-soft)]/75 px-2.5 py-0.5 text-[10px] font-semibold text-white ${
+                              isSeamless && maskLeft ? "right-2.5" : "left-2.5"
+                            }`}
+                          >
+                            {tile.label}
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
+                  {seamless && tiles.length >= 2 && (
+                    <div
+                      className="pointer-events-none absolute inset-0"
+                      style={{
+                        background:
+                          "radial-gradient(circle at 50% 50%, rgba(255,244,224,0.06) 35%, rgba(0,0,0,0.32) 100%)",
+                      }}
+                    />
+                  )}
                   {previewSlot !== null && photos[previewSlot] && (
                     <div className="absolute inset-0 z-10 bg-[var(--t-dark-soft)]">
                       <img
@@ -988,29 +1251,36 @@ export default function BoothRoomPage() {
                       {f.label}
                     </button>
                   ))}
-                  <button
-                    type="button"
-                    disabled={controlsLocked}
-                    aria-pressed={timerEnabled}
-                    onClick={toggleTimer}
-                    className={`rounded-full border px-3 py-1 text-[11px] font-bold transition disabled:opacity-45 ${
-                      timerEnabled
-                        ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
-                        : "border-white/20 text-white/65 hover:text-white"
-                    }`}
-                  >
-                    3s timer
-                  </button>
                 </div>
-                {completed > 0 && !controlsLocked && (
-                  <button
-                    type="button"
-                    onClick={resetAll}
-                    className="rounded-full px-2.5 py-1 text-[11px] font-bold text-white/60 transition hover:bg-white/10 hover:text-white"
-                  >
-                    Start over
-                  </button>
-                )}
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 border-l border-white/15 pl-2.5">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/50">
+                      Timer
+                    </span>
+                    <button
+                      type="button"
+                      disabled={controlsLocked}
+                      aria-pressed={timerEnabled}
+                      onClick={toggleTimer}
+                      className={`rounded-full border px-3 py-1 text-[11px] font-bold transition disabled:opacity-45 ${
+                        timerEnabled
+                          ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
+                          : "border-white/20 text-white/65 hover:text-white"
+                      }`}
+                    >
+                      3s auto
+                    </button>
+                  </div>
+                  {completed > 0 && !controlsLocked && (
+                    <button
+                      type="button"
+                      onClick={resetAll}
+                      className="rounded-full px-2.5 py-1 text-[11px] font-bold text-white/60 transition hover:bg-white/10 hover:text-white"
+                    >
+                      Start over
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -1022,11 +1292,11 @@ export default function BoothRoomPage() {
                     <button
                       key={bg.id}
                       type="button"
-                      disabled={controlsLocked}
-                      aria-pressed={bg.id === backdropId}
+                      disabled={controlsLocked || seamless}
+                      aria-pressed={!seamless && bg.id === backdropId}
                       onClick={() => selectBackdrop(bg.id)}
                       className={`rounded-full border px-3 py-1 text-[11px] font-bold transition disabled:opacity-45 ${
-                        bg.id === backdropId
+                        !seamless && bg.id === backdropId
                           ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
                           : "border-white/20 text-white/65 hover:text-white"
                       }`}
@@ -1034,6 +1304,20 @@ export default function BoothRoomPage() {
                       {bg.label}
                     </button>
                   ))}
+                  <span className="mx-0.5 h-4 w-px bg-white/15" />
+                  <button
+                    type="button"
+                    disabled={controlsLocked}
+                    aria-pressed={seamless}
+                    onClick={toggleSeamless}
+                    className={`rounded-full border px-3 py-1 text-[11px] font-bold transition disabled:opacity-45 ${
+                      seamless
+                        ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
+                        : "border-white/20 text-white/65 hover:text-white"
+                    }`}
+                  >
+                    Seamless
+                  </button>
                 </div>
                 {isHost ? (
                   <button
@@ -1072,18 +1356,20 @@ export default function BoothRoomPage() {
 
               <button
                 type="button"
-                disabled={countdown !== null || controlsLocked}
+                disabled={controlsLocked}
                 onClick={handleShutter}
                 className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--t-primary)] text-sm font-extrabold text-white transition hover:bg-[var(--t-primary)] disabled:opacity-55"
               >
                 <CameraIcon className="h-5 w-5" />
                 {countdown !== null
-                  ? `Capturing in ${countdown}...`
+                  ? `Shot ${activeShot + 1} in ${countdown}… (tap to stop)`
                   : controlsLocked
                     ? "Waiting for host shutter..."
                     : previewSlot !== null
                       ? `Retake shot ${previewSlot + 1}`
-                      : `Take shared shot (${activeShot + 1}/4)`}
+                      : timerEnabled
+                        ? `Start 3s auto (${activeShot + 1}/4)`
+                        : `Take shared shot (${activeShot + 1}/4)`}
               </button>
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 px-1">
@@ -1128,9 +1414,32 @@ export default function BoothRoomPage() {
                 >
                   ← Back to shots
                 </button>
-                <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--t-gold)]">
-                  Approve &amp; export strip
-                </span>
+                <div className="flex rounded-full border border-white/20 bg-black/25 p-0.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    aria-pressed={previewTab === "strip"}
+                    onClick={() => setPreviewTab("strip")}
+                    className={`rounded-full px-3 py-1 transition ${
+                      previewTab === "strip"
+                        ? "bg-[var(--t-gold)] text-[var(--t-dark)]"
+                        : "text-white/70 hover:text-white"
+                    }`}
+                  >
+                    Static strip
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={previewTab === "gif"}
+                    onClick={() => setPreviewTab("gif")}
+                    className={`rounded-full px-3 py-1 transition ${
+                      previewTab === "gif"
+                        ? "bg-[var(--t-gold)] text-[var(--t-dark)]"
+                        : "text-white/70 hover:text-white"
+                    }`}
+                  >
+                    Boomerang
+                  </button>
+                </div>
               </div>
 
                   <div className="grid gap-4 md:grid-cols-[1.45fr_1fr]">
@@ -1141,7 +1450,17 @@ export default function BoothRoomPage() {
                           "radial-gradient(circle at 50% 42%, rgba(240,202,97,0.14), transparent 60%), var(--t-dark-soft)",
                       }}
                     >
-                      {stripPreviewUrl ? (
+                      {previewTab === "gif" ? (
+                        gifRendering || !gifPreviewUrl ? (
+                          <span className="text-xs text-white/60">Rendering boomerang GIF…</span>
+                        ) : (
+                          <img
+                            src={gifPreviewUrl}
+                            alt="Animated boomerang GIF preview"
+                            className="max-h-[340px] max-w-full rounded-lg object-contain shadow-[0_18px_40px_rgba(0,0,0,.38)] sm:max-h-[380px]"
+                          />
+                        )
+                      ) : stripPreviewUrl ? (
                         <button
                           type="button"
                           aria-label="View full photo strip"
@@ -1164,38 +1483,74 @@ export default function BoothRoomPage() {
 
                     <div className="flex flex-col justify-between gap-4 rounded-[18px] bg-[var(--t-dark-soft)] p-4">
                       <div className="space-y-4">
-                        <div>
-                          <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white/55">
-                            Strip design
-                          </p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {STRIP_DESIGNS.map((design) => {
-                              const selected = design.id === designId;
-                              return (
-                                <button
-                                  key={design.id}
-                                  type="button"
-                                  disabled={controlsLocked}
-                                  aria-pressed={selected}
-                                  onClick={() => selectDesign(design.id)}
-                                  className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold transition disabled:opacity-45 ${
-                                    selected
-                                      ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
-                                      : "border-white/20 text-white/70 hover:border-white/40 hover:text-white"
-                                  }`}
-                                >
-                                  <span
-                                    className={`h-2.5 w-2.5 rounded-full border ${
-                                      selected ? "border-[var(--t-dark)]/40" : "border-white/50"
-                                    }`}
-                                    style={{ backgroundColor: design.background }}
-                                  />
-                                  {design.label}
-                                </button>
-                              );
-                            })}
+                        {previewTab === "gif" && (
+                          <div>
+                            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white/55">
+                              Boomerang style
+                            </p>
+                            <div className="flex gap-1.5">
+                              <button
+                                type="button"
+                                aria-pressed={gifStyle === "strip"}
+                                onClick={() => setGifStyle("strip")}
+                                className={`flex-1 rounded-full border px-3 py-1 text-[11px] font-bold transition ${
+                                  gifStyle === "strip"
+                                    ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
+                                    : "border-white/20 text-white/70 hover:border-white/40 hover:text-white"
+                                }`}
+                              >
+                                Strip GIF
+                              </button>
+                              <button
+                                type="button"
+                                aria-pressed={gifStyle === "plain"}
+                                onClick={() => setGifStyle("plain")}
+                                className={`flex-1 rounded-full border px-3 py-1 text-[11px] font-bold transition ${
+                                  gifStyle === "plain"
+                                    ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
+                                    : "border-white/20 text-white/70 hover:border-white/40 hover:text-white"
+                                }`}
+                              >
+                                Plain 2×2
+                              </button>
+                            </div>
                           </div>
-                        </div>
+                        )}
+
+                        {(previewTab === "strip" || gifStyle === "strip") && (
+                          <div>
+                            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white/55">
+                              Strip design
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {STRIP_DESIGNS.map((design) => {
+                                const selected = design.id === designId;
+                                return (
+                                  <button
+                                    key={design.id}
+                                    type="button"
+                                    disabled={controlsLocked}
+                                    aria-pressed={selected}
+                                    onClick={() => selectDesign(design.id)}
+                                    className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold transition disabled:opacity-45 ${
+                                      selected
+                                        ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
+                                        : "border-white/20 text-white/70 hover:border-white/40 hover:text-white"
+                                    }`}
+                                  >
+                                    <span
+                                      className={`h-2.5 w-2.5 rounded-full border ${
+                                        selected ? "border-[var(--t-dark)]/40" : "border-white/50"
+                                      }`}
+                                      style={{ backgroundColor: design.background }}
+                                    />
+                                    {design.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
 
                         <div>
                           <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white/55">
@@ -1226,40 +1581,51 @@ export default function BoothRoomPage() {
                         <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white/55">
                           Export
                         </p>
-                        <div className="grid grid-cols-2 gap-2">
+                        {previewTab === "gif" ? (
                           <button
                             type="button"
-                            disabled={exporting}
-                            onClick={() => runExport("jpeg")}
-                            className="min-h-11 rounded-xl bg-[var(--t-secondary)] px-3 text-xs font-extrabold text-white transition hover:bg-[var(--t-secondary)] disabled:opacity-50"
+                            disabled={exporting || gifRendering}
+                            onClick={() => runExport("gif")}
+                            className="min-h-11 w-full rounded-xl bg-[var(--t-primary)] px-3 text-xs font-extrabold text-white transition hover:bg-[var(--t-primary)] disabled:opacity-50"
                           >
-                            {exporting ? "Working..." : "Save JPEG"}
+                            {exporting || gifRendering ? "Creating GIF..." : "Save Boomerang GIF"}
                           </button>
-                          <button
-                            type="button"
-                            disabled={exporting}
-                            onClick={() => runExport("pdf")}
-                            className="min-h-11 rounded-xl bg-[var(--t-primary)] px-3 text-xs font-extrabold text-white transition hover:bg-[var(--t-primary)] disabled:opacity-50"
-                          >
-                            {exporting ? "Working..." : "Save PDF"}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={exporting}
-                            onClick={() => runExport("print")}
-                            className="min-h-11 rounded-xl border border-white/25 px-3 text-xs font-extrabold text-white transition hover:bg-white/15 disabled:opacity-50"
-                          >
-                            Print
-                          </button>
-                          <button
-                            type="button"
-                            disabled={exporting}
-                            onClick={() => runExport("cloud")}
-                            className="min-h-11 rounded-xl border border-[var(--t-gold)]/60 bg-[var(--t-gold)]/15 px-3 text-xs font-extrabold text-[var(--t-gold)] transition hover:bg-[var(--t-gold)]/25 disabled:opacity-50"
-                          >
-                            {exporting ? "Working..." : "Save to cloud"}
-                          </button>
-                        </div>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              disabled={exporting}
+                              onClick={() => runExport("jpeg")}
+                              className="min-h-11 rounded-xl bg-[var(--t-secondary)] px-3 text-xs font-extrabold text-white transition hover:bg-[var(--t-secondary)] disabled:opacity-50"
+                            >
+                              {exporting ? "Working..." : "Save JPEG"}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={exporting}
+                              onClick={() => runExport("pdf")}
+                              className="min-h-11 rounded-xl bg-[var(--t-primary)] px-3 text-xs font-extrabold text-white transition hover:bg-[var(--t-primary)] disabled:opacity-50"
+                            >
+                              {exporting ? "Working..." : "Save PDF"}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={exporting}
+                              onClick={() => runExport("print")}
+                              className="min-h-11 rounded-xl border border-white/25 px-3 text-xs font-extrabold text-white transition hover:bg-white/15 disabled:opacity-50"
+                            >
+                              Print
+                            </button>
+                            <button
+                              type="button"
+                              disabled={exporting}
+                              onClick={() => runExport("cloud")}
+                              className="min-h-11 rounded-xl border border-[var(--t-gold)]/60 bg-[var(--t-gold)]/15 px-3 text-xs font-extrabold text-[var(--t-gold)] transition hover:bg-[var(--t-gold)]/25 disabled:opacity-50"
+                            >
+                              {exporting ? "Working..." : "Save to cloud"}
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
