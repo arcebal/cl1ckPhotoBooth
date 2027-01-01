@@ -36,11 +36,20 @@ interface Tile {
 }
 
 /**
- * Deterministic left-to-right ordering: host stays first, everyone else stays in server
- * join order so latecomers always append at the end instead of shuffling existing tiles.
+ * Deterministic left-to-right ordering: respects host's custom drag order first, then keeps
+ * host leftmost and any newcomers in server join order so latecomers always append at the end.
  */
-function sortTiles(list: Tile[], hostIdentity: string | null): Tile[] {
+function sortTiles(
+  list: Tile[],
+  hostIdentity: string | null,
+  customOrder: string[] = []
+): Tile[] {
+  const rank = new Map<string, number>();
+  customOrder.forEach((id, idx) => rank.set(id, idx));
   return [...list].sort((a, b) => {
+    const ra = rank.has(a.identity) ? rank.get(a.identity)! : Number.MAX_SAFE_INTEGER;
+    const rb = rank.has(b.identity) ? rank.get(b.identity)! : Number.MAX_SAFE_INTEGER;
+    if (ra !== rb) return ra - rb;
     const aHost = hostIdentity && a.identity === hostIdentity ? 0 : 1;
     const bHost = hostIdentity && b.identity === hostIdentity ? 0 : 1;
     if (aHost !== bHost) return aHost - bHost;
@@ -86,6 +95,8 @@ type SyncMessage =
   | { type: "backdrop"; id: BackdropId }
   | { type: "seamless"; enabled: boolean }
   | { type: "hostId"; identity: string }
+  | { type: "roomMode"; mode: "Duo" | "Group" }
+  | { type: "tileOrder"; order: string[] }
   | { type: "previewTab"; tab: "strip" | "gif" }
   | { type: "gifStyle"; style: GifStyle }
   | { type: "syncRequest" }
@@ -121,7 +132,9 @@ export default function BoothRoomPage() {
   const searchParams = useSearchParams();
   const roomCode = String(params?.code ?? "").toLowerCase();
   const isHost = searchParams.get("host") === "1";
-  const roomMode = searchParams.get("mode") === "group" ? "Group" : "Duo";
+  const initialRoomMode: "Duo" | "Group" =
+    searchParams.get("mode") === "group" ? "Group" : "Duo";
+  const [roomMode, setRoomMode] = useState<"Duo" | "Group">(initialRoomMode);
   const initialName = (searchParams.get("name") ?? "").trim().slice(0, 32);
   const autoStart = isHost && searchParams.get("autostart") === "1" && Boolean(initialName);
   const [inviteUrl, setInviteUrl] = useState(`/booth/${roomCode}`);
@@ -152,6 +165,11 @@ export default function BoothRoomPage() {
   const [connected, setConnected] = useState(false);
   const [hasLeft, setHasLeft] = useState(false);
   const [tiles, setTiles] = useState<Tile[]>([]);
+  const [dragSourceId, setDragSourceId] = useState<string | null>(null);
+  const [dragTargetId, setDragTargetId] = useState<string | null>(null);
+  const tileOrderRef = useRef<string[]>([]);
+  const dragSourceRef = useRef<string | null>(null);
+  const dragTargetRef = useRef<string | null>(null);
   const [photos, setPhotos] = useState<Array<string | null>>([null, null, null, null]);
   const [activeShot, setActiveShot] = useState(0);
   const [filterIndex, setFilterIndex] = useState(0);
@@ -181,6 +199,7 @@ export default function BoothRoomPage() {
     phase,
     previewTab,
     gifStyle,
+    roomMode,
   });
   useEffect(() => {
     latestStateRef.current = {
@@ -195,6 +214,7 @@ export default function BoothRoomPage() {
       phase,
       previewTab,
       gifStyle,
+      roomMode,
     };
   }, [
     photos,
@@ -208,6 +228,7 @@ export default function BoothRoomPage() {
     phase,
     previewTab,
     gifStyle,
+    roomMode,
   ]);
 
   const hostIdRef = useRef<string | null>(null);
@@ -325,6 +346,58 @@ export default function BoothRoomPage() {
     if (controlsLocked) return;
     setGifStyle(style);
     broadcast({ type: "gifStyle", style });
+  }
+
+  function swapTileOrder(sourceId: string, targetId: string) {
+    if (!isHost || sourceId === targetId) return;
+    const currentOrder = tiles.map((t) => t.identity);
+    const fromIdx = currentOrder.indexOf(sourceId);
+    const toIdx = currentOrder.indexOf(targetId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const nextOrder = [...currentOrder];
+    nextOrder[fromIdx] = targetId;
+    nextOrder[toIdx] = sourceId;
+    tileOrderRef.current = nextOrder;
+    setTiles((prev) => sortTiles(prev, hostIdRef.current, nextOrder));
+    broadcast({ type: "tileOrder", order: nextOrder });
+  }
+
+  function clearDragState() {
+    dragSourceRef.current = null;
+    dragTargetRef.current = null;
+    setDragSourceId(null);
+    setDragTargetId(null);
+  }
+
+  function handleTilePointerDown(e: React.PointerEvent<HTMLDivElement>, identity: string) {
+    if (!isHost || tiles.length < 2) return;
+    dragSourceRef.current = identity;
+    dragTargetRef.current = null;
+    setDragSourceId(identity);
+    setDragTargetId(null);
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+
+  function handleTilePointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const src = dragSourceRef.current;
+    if (!src) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const hit = el?.closest("[data-tile-identity]") as HTMLElement | null;
+    const targetId = hit?.dataset.tileIdentity ?? null;
+    const nextTarget = targetId && targetId !== src ? targetId : null;
+    if (nextTarget !== dragTargetRef.current) {
+      dragTargetRef.current = nextTarget;
+      setDragTargetId(nextTarget);
+    }
+  }
+
+  function handleTilePointerUp() {
+    const src = dragSourceRef.current;
+    const tgt = dragTargetRef.current;
+    clearDragState();
+    if (src && tgt && src !== tgt) {
+      swapTileOrder(src, tgt);
+    }
   }
 
   function selectShot(slot: number) {
@@ -577,7 +650,7 @@ export default function BoothRoomPage() {
         if (track.kind !== Track.Kind.Video) return;
         setTiles((prev) => {
           const rest = prev.filter((t) => t.id !== participant.identity);
-          if (!add) return sortTiles(rest, hostIdRef.current);
+          if (!add) return sortTiles(rest, hostIdRef.current, tileOrderRef.current);
           return sortTiles(
             [
               ...rest,
@@ -590,7 +663,8 @@ export default function BoothRoomPage() {
                 track: track.mediaStreamTrack ?? null,
               },
             ],
-            hostIdRef.current
+            hostIdRef.current,
+            tileOrderRef.current
           );
         });
       };
@@ -628,7 +702,13 @@ export default function BoothRoomPage() {
             setSeamless(msg.enabled);
           } else if (msg.type === "hostId" && typeof msg.identity === "string") {
             hostIdRef.current = msg.identity;
-            setTiles((prev) => sortTiles(prev, hostIdRef.current));
+            setTiles((prev) => sortTiles(prev, hostIdRef.current, tileOrderRef.current));
+          } else if (msg.type === "roomMode" && (msg.mode === "Duo" || msg.mode === "Group")) {
+            setRoomMode(msg.mode);
+          } else if (msg.type === "tileOrder" && Array.isArray(msg.order)) {
+            const clean = msg.order.filter((id): id is string => typeof id === "string");
+            tileOrderRef.current = clean;
+            setTiles((prev) => sortTiles(prev, hostIdRef.current, clean));
           } else if (msg.type === "previewTab" && (msg.tab === "strip" || msg.tab === "gif")) {
             setPreviewTab(msg.tab);
           } else if (msg.type === "gifStyle" && (msg.style === "strip" || msg.style === "plain")) {
@@ -638,6 +718,10 @@ export default function BoothRoomPage() {
             const state = latestStateRef.current;
             if (hostIdRef.current) {
               broadcast({ type: "hostId", identity: hostIdRef.current });
+            }
+            broadcast({ type: "roomMode", mode: state.roomMode });
+            if (tileOrderRef.current.length > 0) {
+              broadcast({ type: "tileOrder", order: tileOrderRef.current });
             }
             broadcast({ type: "filter", filterIndex: state.filterIndex });
             broadcast({ type: "design", designId: state.designId });
@@ -818,11 +902,12 @@ export default function BoothRoomPage() {
           if (t.id !== "local") merged.set(t.id, t);
         });
         existingRemotes.forEach((t) => merged.set(t.id, t));
-        return sortTiles(Array.from(merged.values()), hostIdRef.current);
+        return sortTiles(Array.from(merged.values()), hostIdRef.current, tileOrderRef.current);
       });
       setConnected(true);
       if (isHost) {
         broadcast({ type: "hostId", identity: localIdentity });
+        broadcast({ type: "roomMode", mode: latestStateRef.current.roomMode });
       } else {
         broadcast({ type: "syncRequest" });
       }
@@ -1277,7 +1362,7 @@ export default function BoothRoomPage() {
               <div className="mb-3 flex items-center justify-between px-1 text-white/75 sm:mb-4">
                 <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em]">
                   <span className="h-2 w-2 animate-pulse rounded-full bg-[#e6484f]" />
-                  {tiles.length} in frame · {roomMode}
+                  {tiles.length} in frame · {tiles.length >= 3 ? "Group" : roomMode}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold">
                   <button
@@ -1337,6 +1422,9 @@ export default function BoothRoomPage() {
                   >
                     {tiles.map((tile, i) => {
                       const isSeamless = seamless && tiles.length >= 2;
+                      const canReorder = isHost && tiles.length >= 2;
+                      const isDragging = dragSourceId === tile.identity;
+                      const isDropTarget = dragTargetId === tile.identity;
                       const maskLeft = isSeamless && i > 0;
                       const maskRight = isSeamless && i < tiles.length - 1;
                       const maskGrad =
@@ -1350,10 +1438,25 @@ export default function BoothRoomPage() {
                       return (
                         <div
                           key={tile.id}
-                          className={`relative h-full overflow-hidden ${
+                          data-tile-identity={tile.identity}
+                          onPointerDown={
+                            canReorder ? (e) => handleTilePointerDown(e, tile.identity) : undefined
+                          }
+                          onPointerMove={canReorder ? handleTilePointerMove : undefined}
+                          onPointerUp={canReorder ? handleTilePointerUp : undefined}
+                          onPointerCancel={canReorder ? clearDragState : undefined}
+                          className={`relative h-full overflow-hidden transition-shadow ${
+                            canReorder ? "cursor-grab touch-none select-none active:cursor-grabbing" : ""
+                          } ${
                             isSeamless
                               ? "flex-1"
                               : `w-full ${activeBackdrop.id !== "none" ? "rounded-2xl ring-2 ring-white/45 shadow-lg" : ""}`
+                          } ${
+                            isDragging
+                              ? "z-20 ring-4 ring-[var(--t-gold)]"
+                              : isDropTarget
+                                ? "z-10 ring-4 ring-white/85"
+                                : ""
                           }`}
                           style={
                             isSeamless
@@ -1374,11 +1477,21 @@ export default function BoothRoomPage() {
                               if (el) videoElsRef.current.set(tile.id, el);
                               else videoElsRef.current.delete(tile.id);
                             }}
-                            className="h-full w-full object-cover"
+                            className="pointer-events-none h-full w-full object-cover"
                             style={{ filter: activeFilter.css, transform: "scaleX(-1)" }}
                           />
+                          {canReorder && (
+                            <span
+                              title="Drag to reorder cameras"
+                              className={`pointer-events-none absolute top-2.5 rounded-full bg-[var(--t-dark-soft)]/75 px-2 py-0.5 text-[10px] font-bold tracking-widest text-white/90 ${
+                                isSeamless && maskLeft ? "right-2.5" : "left-2.5"
+                              }`}
+                            >
+                              ⋮⋮
+                            </span>
+                          )}
                           <span
-                            className={`absolute bottom-2.5 rounded-full bg-[var(--t-dark-soft)]/75 px-2.5 py-0.5 text-[10px] font-semibold text-white ${
+                            className={`pointer-events-none absolute bottom-2.5 rounded-full bg-[var(--t-dark-soft)]/75 px-2.5 py-0.5 text-[10px] font-semibold text-white ${
                               isSeamless && maskLeft ? "right-2.5" : "left-2.5"
                             }`}
                           >
