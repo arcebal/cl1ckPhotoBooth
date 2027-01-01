@@ -135,6 +135,12 @@ export default function BoothRoomPage() {
   const [gifRendering, setGifRendering] = useState(false);
   const [motionClips, setMotionClips] = useState<Array<string[] | null>>([null, null, null, null]);
   const [seamless, setSeamless] = useState(false);
+  const [micOn, setMicOn] = useState(false);
+  const [micBusy, setMicBusy] = useState(false);
+  const [speakerOn, setSpeakerOn] = useState(true);
+  const [remoteAudioIds, setRemoteAudioIds] = useState<string[]>([]);
+  const remoteAudioTracksRef = useRef<Map<string, MediaStreamTrack>>(new Map());
+  const audioElsRef = useRef<Map<string, HTMLAudioElement>>(new Map());
   const [displayName, setDisplayName] = useState(initialName);
   const autoStartedRef = useRef(false);
   const [connecting, setJoining] = useState(false);
@@ -445,7 +451,65 @@ export default function BoothRoomPage() {
     room.localParticipant.trackPublications.forEach((pub) => {
       pub.track?.stop();
     });
+    remoteAudioTracksRef.current.clear();
+    audioElsRef.current.forEach((el) => {
+      el.srcObject = null;
+    });
+    setRemoteAudioIds([]);
+    setMicOn(false);
     void room.disconnect();
+  }
+
+  // Keep remote voice tracks attached across capture <-> preview switches.
+  useEffect(() => {
+    remoteAudioIds.forEach((id) => {
+      const el = audioElsRef.current.get(id);
+      const track = remoteAudioTracksRef.current.get(id);
+      if (!el) return;
+      el.muted = !speakerOn;
+      if (track) {
+        const current = el.srcObject as MediaStream | null;
+        if (!current || current.getAudioTracks()[0]?.id !== track.id) {
+          el.srcObject = new MediaStream([track]);
+        }
+        void el.play().catch(() => {
+          // Autoplay may wait for next user tap on mobile Safari.
+        });
+      }
+    });
+  }, [remoteAudioIds, speakerOn]);
+
+  async function toggleMic() {
+    const room = roomRef.current;
+    if (!room || micBusy) return;
+    setMicBusy(true);
+    try {
+      await room.startAudio().catch(() => {});
+      const next = !micOn;
+      await room.localParticipant.setMicrophoneEnabled(next, {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      });
+      setMicOn(next);
+    } catch {
+      notify("error", "Couldn't access your microphone. Check browser permissions.");
+    } finally {
+      setMicBusy(false);
+    }
+  }
+
+  async function toggleSpeaker() {
+    const room = roomRef.current;
+    const next = !speakerOn;
+    setSpeakerOn(next);
+    if (room && next) {
+      await room.startAudio().catch(() => {});
+      audioElsRef.current.forEach((el) => {
+        el.muted = false;
+        void el.play().catch(() => {});
+      });
+    }
   }
 
   useEffect(() => {
@@ -496,6 +560,15 @@ export default function BoothRoomPage() {
       roomRef.current = room;
 
       const updateRemote = (track: RemoteTrack, participant: RemoteParticipant, add: boolean) => {
+        if (track.kind === Track.Kind.Audio) {
+          if (add && track.mediaStreamTrack) {
+            remoteAudioTracksRef.current.set(participant.identity, track.mediaStreamTrack);
+          } else {
+            remoteAudioTracksRef.current.delete(participant.identity);
+          }
+          setRemoteAudioIds(Array.from(remoteAudioTracksRef.current.keys()));
+          return;
+        }
         if (track.kind !== Track.Kind.Video) return;
         setTiles((prev) => {
           const rest = prev.filter((t) => t.id !== participant.identity);
@@ -524,6 +597,9 @@ export default function BoothRoomPage() {
       });
       room.on(RoomEvent.ParticipantDisconnected, (participant) => {
         setTiles((prev) => prev.filter((t) => t.id !== participant.identity));
+        if (remoteAudioTracksRef.current.delete(participant.identity)) {
+          setRemoteAudioIds(Array.from(remoteAudioTracksRef.current.keys()));
+        }
       });
       room.on(RoomEvent.DataReceived, (payload) => {
         try {
@@ -673,6 +749,9 @@ export default function BoothRoomPage() {
       room.on(RoomEvent.Disconnected, () => {
         setConnected(false);
         setTiles([]);
+        remoteAudioTracksRef.current.clear();
+        setRemoteAudioIds([]);
+        setMicOn(false);
       });
 
       await room.connect(data.url, data.token);
@@ -690,7 +769,7 @@ export default function BoothRoomPage() {
         track: localTrack,
       };
 
-      // Merge remote participants already in the room so guests always see the host.
+      // Merge remote participants already in the room so guests always see & hear the host.
       const existingRemotes: Tile[] = [];
       room.remoteParticipants.forEach((participant) => {
         participant.videoTrackPublications.forEach((pub) => {
@@ -704,7 +783,13 @@ export default function BoothRoomPage() {
             });
           }
         });
+        participant.audioTrackPublications.forEach((pub) => {
+          if (pub.track?.mediaStreamTrack) {
+            remoteAudioTracksRef.current.set(participant.identity, pub.track.mediaStreamTrack);
+          }
+        });
       });
+      setRemoteAudioIds(Array.from(remoteAudioTracksRef.current.keys()));
 
       setTiles((prev) => {
         const merged = new Map<string, Tile>();
@@ -1174,7 +1259,32 @@ export default function BoothRoomPage() {
                   <span className="h-2 w-2 animate-pulse rounded-full bg-[#e6484f]" />
                   {tiles.length} in frame · {roomMode}
                 </div>
-                <div className="flex items-center gap-3 text-[10px] font-semibold">
+                <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold">
+                  <button
+                    type="button"
+                    disabled={micBusy}
+                    aria-pressed={micOn}
+                    onClick={() => void toggleMic()}
+                    className={`rounded-full border px-2.5 py-0.5 transition disabled:opacity-50 ${
+                      micOn
+                        ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
+                        : "border-white/25 text-white/80 hover:border-white/50 hover:text-white"
+                    }`}
+                  >
+                    {micOn ? "Mic on" : "Mic off"}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={speakerOn}
+                    onClick={() => void toggleSpeaker()}
+                    className={`rounded-full border px-2.5 py-0.5 transition ${
+                      speakerOn
+                        ? "border-white/25 text-white/80 hover:border-white/50 hover:text-white"
+                        : "border-[var(--t-primary)] bg-[var(--t-primary)]/80 text-white"
+                    }`}
+                  >
+                    {speakerOn ? "Sound on" : "Muted"}
+                  </button>
                   <button
                     type="button"
                     onClick={leaveRoom}
@@ -1182,7 +1292,7 @@ export default function BoothRoomPage() {
                   >
                     Leave room
                   </button>
-                  <span>Shot {activeShot + 1} of 4</span>
+                  <span className="hidden sm:inline">Shot {activeShot + 1} of 4</span>
                 </div>
               </div>
 
@@ -1517,14 +1627,41 @@ export default function BoothRoomPage() {
           ) : (
             <div className="anim-stagger-rise">
               <div className="mb-4 flex items-center justify-between px-1 text-white/80">
-                <button
-                  type="button"
-                  disabled={controlsLocked}
-                  onClick={() => changePhase("capture")}
-                  className="rounded-full border border-white/25 px-3 py-1 text-xs font-bold transition hover:border-white/50 hover:text-white disabled:opacity-45"
-                >
-                  ← Back to shots
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={controlsLocked}
+                    onClick={() => changePhase("capture")}
+                    className="rounded-full border border-white/25 px-3 py-1 text-xs font-bold transition hover:border-white/50 hover:text-white disabled:opacity-45"
+                  >
+                    ← Back to shots
+                  </button>
+                  <button
+                    type="button"
+                    disabled={micBusy}
+                    aria-pressed={micOn}
+                    onClick={() => void toggleMic()}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition disabled:opacity-50 ${
+                      micOn
+                        ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
+                        : "border-white/25 text-white/80 hover:border-white/50 hover:text-white"
+                    }`}
+                  >
+                    {micOn ? "Mic on" : "Mic off"}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={speakerOn}
+                    onClick={() => void toggleSpeaker()}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+                      speakerOn
+                        ? "border-white/25 text-white/80 hover:border-white/50 hover:text-white"
+                        : "border-[var(--t-primary)] bg-[var(--t-primary)]/80 text-white"
+                    }`}
+                  >
+                    {speakerOn ? "Sound on" : "Muted"}
+                  </button>
+                </div>
                 <div className="flex rounded-full border border-white/20 bg-black/25 p-0.5 text-[11px] font-bold">
                   <button
                     type="button"
@@ -1757,6 +1894,22 @@ export default function BoothRoomPage() {
           onClose={() => setStripZoomOpen(false)}
         />
       )}
+
+      {/* Hidden remote voice audio elements kept mounted across capture & preview phases */}
+      <div className="hidden" aria-hidden="true">
+        {remoteAudioIds.map((id) => (
+          <audio
+            key={id}
+            autoPlay
+            playsInline
+            muted={!speakerOn}
+            ref={(el) => {
+              if (el) audioElsRef.current.set(id, el);
+              else audioElsRef.current.delete(id);
+            }}
+          />
+        ))}
+      </div>
     </main>
   );
 }
