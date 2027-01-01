@@ -31,15 +31,20 @@ interface Tile {
   identity: string;
   label: string;
   isLocal: boolean;
+  joinedAt: number;
   track: MediaStreamTrack | null;
 }
 
-/** Deterministic left-to-right ordering so host and all guests see identical camera placement. */
+/**
+ * Deterministic left-to-right ordering: host stays first, everyone else stays in server
+ * join order so latecomers always append at the end instead of shuffling existing tiles.
+ */
 function sortTiles(list: Tile[], hostIdentity: string | null): Tile[] {
   return [...list].sort((a, b) => {
     const aHost = hostIdentity && a.identity === hostIdentity ? 0 : 1;
     const bHost = hostIdentity && b.identity === hostIdentity ? 0 : 1;
     if (aHost !== bHost) return aHost - bHost;
+    if (a.joinedAt !== b.joinedAt) return a.joinedAt - b.joinedAt;
     return a.identity.localeCompare(b.identity);
   });
 }
@@ -581,6 +586,7 @@ export default function BoothRoomPage() {
                 identity: participant.identity,
                 label: participant.name || "Friend",
                 isLocal: false,
+                joinedAt: participant.joinedAt?.getTime() ?? Number.MAX_SAFE_INTEGER,
                 track: track.mediaStreamTrack ?? null,
               },
             ],
@@ -756,6 +762,18 @@ export default function BoothRoomPage() {
 
       await room.connect(data.url, data.token);
       await room.localParticipant.setCameraEnabled(true);
+      await room.startAudio().catch(() => {});
+      try {
+        await room.localParticipant.setMicrophoneEnabled(true, {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        });
+        setMicOn(true);
+      } catch {
+        setMicOn(false);
+        notify("info", "Microphone off or blocked — camera is still live.");
+      }
 
       const localPub = room.localParticipant.getTrackPublication(Track.Source.Camera);
       const localTrack = localPub?.track?.mediaStreamTrack ?? null;
@@ -766,6 +784,7 @@ export default function BoothRoomPage() {
         identity: localIdentity,
         label: `${displayName.trim() || "You"}${isHost ? " (Host)" : ""}`,
         isLocal: true,
+        joinedAt: room.localParticipant.joinedAt?.getTime() ?? Date.now(),
         track: localTrack,
       };
 
@@ -779,6 +798,7 @@ export default function BoothRoomPage() {
               identity: participant.identity,
               label: participant.name || "Friend",
               isLocal: false,
+              joinedAt: participant.joinedAt?.getTime() ?? Number.MAX_SAFE_INTEGER,
               track: pub.track.mediaStreamTrack,
             });
           }
