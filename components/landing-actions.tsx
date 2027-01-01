@@ -107,7 +107,7 @@ export function BentoActions() {
               role="dialog"
               aria-modal="true"
               aria-label="Create live booth"
-              className="grid max-h-[90vh] w-full max-w-[780px] overflow-y-auto rounded-[28px] border border-white/60 bg-[#fffdf8] shadow-[0_32px_90px_rgba(16,44,35,.34)] md:grid-cols-[0.88fr_1.12fr]"
+              className="grid max-h-[90vh] w-full max-w-[780px] overflow-y-auto overflow-x-hidden rounded-[28px] border border-white/60 bg-[#fffdf8] shadow-[0_32px_90px_rgba(16,44,35,.34)] md:grid-cols-[0.88fr_1.12fr]"
             >
               {/* Left festive evergreen panel matching Sign-in modal */}
               <div className="relative hidden flex-col items-center justify-between overflow-hidden bg-[var(--t-dark)] px-8 py-9 text-center text-[var(--t-bg)] md:flex">
@@ -150,7 +150,7 @@ export function BentoActions() {
               </div>
 
               {/* Right ivory choice + Style 3 spring reveal panel */}
-              <div className="relative flex flex-col justify-center px-7 py-8 sm:px-9 sm:py-8">
+              <div className="relative flex min-w-0 flex-col justify-center overflow-hidden px-5 py-7 sm:px-9 sm:py-8">
                 <button
                   type="button"
                   aria-label="Close live booth dialog"
@@ -173,7 +173,7 @@ export function BentoActions() {
                     : "Pick a setup and we'll generate a shareable link right here."}
                 </p>
 
-                <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="mt-4 grid w-full min-w-0 grid-cols-2 gap-2.5 sm:gap-3">
                   {(["duo", "group"] as const).map((item) => {
                     const isSelected = selectedMode === item;
                     const isDimmed = selectedMode !== null && !isSelected;
@@ -248,10 +248,10 @@ export function BentoActions() {
 
                 {/* Staggered spring-in invite link + host form */}
                 {selectedMode && (
-                  <form key={selectedMode} onSubmit={handleStartBooth} className="mt-5 space-y-2.5">
+                  <form key={selectedMode} onSubmit={handleStartBooth} className="mt-5 w-full min-w-0 space-y-2.5">
                     <div
                       style={{ animationDelay: "40ms" }}
-                      className="anim-stagger-rise flex items-center gap-2 rounded-xl bg-[var(--t-dark)] p-2 text-left shadow-sm"
+                      className="anim-stagger-rise flex w-full min-w-0 items-center gap-2 rounded-xl bg-[var(--t-dark)] p-2 text-left shadow-sm"
                     >
                       <span className="min-w-0 flex-1 truncate px-2 text-[11px] font-medium text-white/90">
                         {inviteUrl}
@@ -259,7 +259,7 @@ export function BentoActions() {
                       <button
                         type="button"
                         onClick={copyInvite}
-                        className="shrink-0 rounded-lg bg-[var(--t-gold)] px-3 py-1.5 text-[11px] font-extrabold text-[var(--t-dark)] transition hover:bg-[var(--t-gold)]"
+                        className="shrink-0 whitespace-nowrap rounded-lg bg-[var(--t-gold)] px-3 py-1.5 text-[11px] font-extrabold text-[var(--t-dark)] transition hover:bg-[var(--t-gold)]"
                       >
                         {copied ? "Copied ✓" : "Copy"}
                       </button>
@@ -305,7 +305,7 @@ export function BentoActions() {
       <div className="flex flex-wrap items-center gap-3">
         <Link
           href="/booth"
-          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--t-primary)] px-6 text-sm font-extrabold text-white shadow-[0_10px_22px_rgba(0,0,0,.18)] transition hover:-translate-y-0.5 hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-secondary)] focus-visible:ring-offset-2"
+          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--t-primary)] px-6 text-sm font-extrabold text-white shadow-[0_10px_22px_rgba(0,0,0,.18)] transition hover:-translate-y-0.5 hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-secondary)] focus-visible:ring-offset-2 sm:w-auto"
         >
           <CameraIcon className="h-4 w-4" />
           Start solo booth
@@ -313,7 +313,7 @@ export function BentoActions() {
         <button
           type="button"
           onClick={openModal}
-          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--t-secondary)] px-6 text-sm font-extrabold text-white shadow-[0_10px_22px_rgba(0,0,0,.15)] transition hover:-translate-y-0.5 hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-secondary)] focus-visible:ring-offset-2"
+          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--t-secondary)] px-6 text-sm font-extrabold text-white shadow-[0_10px_22px_rgba(0,0,0,.15)] transition hover:-translate-y-0.5 hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-secondary)] focus-visible:ring-offset-2 sm:w-auto"
         >
           Create live link
         </button>

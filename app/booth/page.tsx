@@ -632,8 +632,8 @@ export default function SoloBoothPage() {
               </div>
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="mr-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white/50">
+                <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
+                  <span className="mr-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-white/50 sm:mr-1 sm:tracking-[0.14em]">
                     Filter
                   </span>
                   {FILTERS.map((f, i) => (
@@ -642,7 +642,7 @@ export default function SoloBoothPage() {
                       type="button"
                       aria-pressed={i === filterIndex}
                       onClick={() => setFilterIndex(i)}
-                      className={`rounded-full border px-3 py-1 text-[11px] font-bold transition ${
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition sm:px-3 ${
                         i === filterIndex
                           ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
                           : "border-white/20 text-white/65 hover:border-white/40 hover:text-white"
@@ -653,7 +653,7 @@ export default function SoloBoothPage() {
                   ))}
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1.5 border-l border-white/15 pl-2.5">
+                  <div className="flex items-center gap-1.5 sm:border-l sm:border-white/15 sm:pl-2.5">
                     <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/50">
                       Timer
                     </span>
@@ -749,11 +749,11 @@ export default function SoloBoothPage() {
           ) : (
             /* Phase 2: Preview & Export (Strip design + Filter tweak + Download / Save) */
             <div className="anim-stagger-rise">
-              <div className="mb-4 flex items-center justify-between px-1 text-white/80">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 px-1 text-white/80">
                 <button
                   type="button"
                   onClick={() => setPhase("capture")}
-                  className="rounded-full border border-white/25 px-3 py-1 text-xs font-bold transition hover:border-white/50 hover:text-white"
+                  className="shrink-0 whitespace-nowrap rounded-full border border-white/25 px-3 py-1 text-xs font-bold transition hover:border-white/50 hover:text-white"
                 >
                   ← Back to shots
                 </button>

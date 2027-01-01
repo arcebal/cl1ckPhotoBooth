@@ -138,7 +138,7 @@ export function AuthBar() {
       <div className="flex items-center gap-2">
         <Link
           href="/my-strips"
-          className="rounded-full border border-[var(--t-card-border)] bg-[var(--t-card)] px-3.5 py-1.5 text-xs font-bold text-[var(--t-text)] transition hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-secondary)]"
+          className="shrink-0 whitespace-nowrap rounded-full border border-[var(--t-card-border)] bg-[var(--t-card)] px-3 py-1.5 text-xs font-bold text-[var(--t-text)] transition hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-secondary)] sm:px-3.5"
         >
           My strips
         </Link>
@@ -148,7 +148,7 @@ export function AuthBar() {
         <button
           type="button"
           onClick={handleSignOut}
-          className="rounded-full border border-[var(--t-card-border)] bg-[var(--t-card)] px-3.5 py-1.5 text-xs font-bold text-[var(--t-text)] transition hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-secondary)]"
+          className="shrink-0 whitespace-nowrap rounded-full border border-[var(--t-card-border)] bg-[var(--t-card)] px-3 py-1.5 text-xs font-bold text-[var(--t-text)] transition hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-secondary)] sm:px-3.5"
         >
           Sign out
         </button>
@@ -168,7 +168,7 @@ export function AuthBar() {
             role="dialog"
             aria-modal="true"
             aria-label="Account sign in"
-            className="grid max-h-[90vh] w-full max-w-[780px] overflow-y-auto rounded-[28px] border border-white/60 bg-[#fffdf8] shadow-[0_32px_90px_rgba(16,44,35,.34)] md:grid-cols-[0.9fr_1.1fr]"
+            className="grid max-h-[90vh] w-full max-w-[780px] overflow-y-auto overflow-x-hidden rounded-[28px] border border-white/60 bg-[#fffdf8] shadow-[0_32px_90px_rgba(16,44,35,.34)] md:grid-cols-[0.9fr_1.1fr]"
           >
             {/* Left festive evergreen panel */}
             <div className="relative hidden flex-col items-center justify-between overflow-hidden bg-[var(--t-dark)] px-8 py-9 text-center text-[var(--t-bg)] md:flex">
@@ -203,7 +203,7 @@ export function AuthBar() {
             </div>
 
             {/* Right ivory form panel */}
-            <div className="relative flex flex-col justify-center px-7 py-8 sm:px-9 sm:py-9">
+            <div className="relative flex min-w-0 flex-col justify-center overflow-hidden px-5 py-7 sm:px-9 sm:py-9">
               <button
                 type="button"
                 aria-label="Close sign in dialog"
@@ -397,7 +397,7 @@ export function AuthBar() {
           setMode("signin");
           setOpen(true);
         }}
-        className="rounded-full border border-[var(--t-secondary)] bg-[var(--t-secondary)] px-4 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-[var(--t-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-secondary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--t-bg)]"
+        className="shrink-0 whitespace-nowrap rounded-full border border-[var(--t-secondary)] bg-[var(--t-secondary)] px-4 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-[var(--t-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--t-secondary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--t-bg)]"
       >
         Sign in
       </button>

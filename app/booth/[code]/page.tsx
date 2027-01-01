@@ -1228,18 +1228,18 @@ export default function BoothRoomPage() {
       <div className="theme-stripe pointer-events-none absolute inset-x-0 top-0 h-2" />
       <ThemeMotif className="pointer-events-none absolute -right-12 bottom-8 h-52 w-52 text-[var(--t-primary)]/10" />
 
-      <header className="relative z-40 mx-auto flex w-full max-w-[1160px] items-center justify-between px-5 pb-5 pt-7 sm:px-9">
-        <Link href="/" className="flex items-center">
-          <Cl1ckLogo className="h-10 sm:h-11" />
+      <header className="relative z-40 mx-auto flex w-full max-w-[1160px] flex-wrap items-center justify-between gap-2.5 px-5 pb-5 pt-7 sm:px-9">
+        <Link href="/" className="flex shrink-0 items-center">
+          <Cl1ckLogo className="h-9 sm:h-11" />
         </Link>
-        <div className="flex items-center gap-2">
-          <span className="max-w-[130px] truncate rounded-full border border-[var(--t-card-border)] bg-[var(--t-card)] px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--t-muted)] sm:max-w-none">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <span className="hidden max-w-[130px] truncate rounded-full border border-[var(--t-card-border)] bg-[var(--t-card)] px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--t-muted)] sm:inline-block sm:max-w-none">
             Code: {roomCode}
           </span>
           <button
             type="button"
             onClick={copyLink}
-            className="rounded-full border border-[var(--t-secondary)] bg-[var(--t-secondary)] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[var(--t-secondary)]"
+            className="shrink-0 whitespace-nowrap rounded-full border border-[var(--t-secondary)] bg-[var(--t-secondary)] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[var(--t-secondary)] sm:px-3.5"
           >
             Copy link
           </button>
@@ -1359,7 +1359,7 @@ export default function BoothRoomPage() {
             )
           ) : phase === "capture" ? (
             <>
-              <div className="mb-3 flex items-center justify-between px-1 text-white/75 sm:mb-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1 text-white/75 sm:mb-4">
                 <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em]">
                   <span className="h-2 w-2 animate-pulse rounded-full bg-[#e6484f]" />
                   {tiles.length} in frame · {tiles.length >= 3 ? "Group" : roomMode}
@@ -1596,7 +1596,7 @@ export default function BoothRoomPage() {
                       disabled={controlsLocked}
                       aria-pressed={i === filterIndex}
                       onClick={() => selectFilter(i)}
-                      className={`rounded-full border px-3 py-1 text-[11px] font-bold transition disabled:opacity-45 ${
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition disabled:opacity-45 sm:px-3 ${
                         i === filterIndex
                           ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
                           : "border-white/20 text-white/65 hover:text-white"
@@ -1607,7 +1607,7 @@ export default function BoothRoomPage() {
                   ))}
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1.5 border-l border-white/15 pl-2.5">
+                  <div className="flex items-center gap-1.5 sm:border-l sm:border-white/15 sm:pl-2.5">
                     <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/50">
                       Timer
                     </span>
@@ -1658,7 +1658,7 @@ export default function BoothRoomPage() {
                       {bg.label}
                     </button>
                   ))}
-                  <span className="mx-0.5 h-4 w-px bg-white/15" />
+                  <span className="mx-0.5 hidden h-4 w-px bg-white/15 sm:inline-block" />
                   <button
                     type="button"
                     disabled={controlsLocked}
@@ -1759,13 +1759,13 @@ export default function BoothRoomPage() {
             </>
           ) : (
             <div className="anim-stagger-rise">
-              <div className="mb-4 flex items-center justify-between px-1 text-white/80">
-                <div className="flex items-center gap-2">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 px-1 text-white/80">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={controlsLocked}
                     onClick={() => changePhase("capture")}
-                    className="rounded-full border border-white/25 px-3 py-1 text-xs font-bold transition hover:border-white/50 hover:text-white disabled:opacity-45"
+                    className="shrink-0 whitespace-nowrap rounded-full border border-white/25 px-3 py-1 text-xs font-bold transition hover:border-white/50 hover:text-white disabled:opacity-45"
                   >
                     ← Back to shots
                   </button>
@@ -1774,7 +1774,7 @@ export default function BoothRoomPage() {
                     disabled={micBusy}
                     aria-pressed={micOn}
                     onClick={() => void toggleMic()}
-                    className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition disabled:opacity-50 ${
+                    className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-bold transition disabled:opacity-50 ${
                       micOn
                         ? "border-[var(--t-gold)] bg-[var(--t-gold)] text-[var(--t-dark)]"
                         : "border-white/25 text-white/80 hover:border-white/50 hover:text-white"
@@ -1786,7 +1786,7 @@ export default function BoothRoomPage() {
                     type="button"
                     aria-pressed={speakerOn}
                     onClick={() => void toggleSpeaker()}
-                    className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+                    className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
                       speakerOn
                         ? "border-white/25 text-white/80 hover:border-white/50 hover:text-white"
                         : "border-[var(--t-primary)] bg-[var(--t-primary)]/80 text-white"
