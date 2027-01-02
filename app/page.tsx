@@ -22,6 +22,34 @@ export default async function LandingPage() {
       style={{ backgroundColor: theme.bgCream, color: theme.text }}
     >
       <div className="theme-stripe pointer-events-none absolute inset-x-0 top-0 h-2" />
+      {theme.id === "sinulog" && !theme.isDark && (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 1200 26"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-x-0 top-2 h-5 w-full"
+        >
+          <path
+            d="M0,1 Q300,10 600,2 T1200,4"
+            fill="none"
+            stroke="#8f1218"
+            strokeWidth="1.5"
+            opacity="0.5"
+          />
+          {Array.from({ length: 40 }, (_, i) => {
+            const colors = ["#c8102e", "#f5b800", "#0d9488", "#ea580c", "#facc15", "#9f1239"];
+            const x = i * 30;
+            return (
+              <polygon
+                key={i}
+                points={`${x},2 ${x + 28},2 ${x + 14},22`}
+                fill={colors[i % colors.length]}
+                opacity="0.92"
+              />
+            );
+          })}
+        </svg>
+      )}
       <span
         aria-hidden="true"
         className="pointer-events-none absolute left-4 top-20 hidden select-none text-[120px] font-bold leading-none opacity-10 sm:block"

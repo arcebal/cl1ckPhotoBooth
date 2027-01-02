@@ -14,6 +14,7 @@ import {
   type GifStyle,
   type StripDesignId,
   composeStrip,
+  coverCropRect,
   downloadBlobUrl,
   printStrip,
   renderBoomerangGif,
@@ -282,9 +283,10 @@ export default function SoloBoothPage() {
     c.height = 240;
     const cx = c.getContext("2d");
     if (!cx) return null;
+    const crop = coverCropRect(video.videoWidth, video.videoHeight, c.width, c.height);
     cx.translate(c.width, 0);
     cx.scale(-1, 1);
-    cx.drawImage(video, 0, 0, c.width, c.height);
+    cx.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, c.width, c.height);
     return c.toDataURL("image/jpeg", 0.62);
   }
 
@@ -797,11 +799,21 @@ export default function SoloBoothPage() {
                     gifRendering || !gifPreviewUrl ? (
                       <span className="text-xs text-white/60">Rendering boomerang GIF…</span>
                     ) : (
-                      <img
-                        src={gifPreviewUrl}
-                        alt="Animated boomerang GIF preview"
-                        className="max-h-[340px] max-w-full rounded-lg object-contain shadow-[0_18px_40px_rgba(0,0,0,.38)] sm:max-h-[380px]"
-                      />
+                      <button
+                        type="button"
+                        aria-label="View full boomerang GIF"
+                        onClick={() => setStripZoomOpen(true)}
+                        className="group relative flex max-h-full max-w-full cursor-zoom-in items-center justify-center"
+                      >
+                        <img
+                          src={gifPreviewUrl}
+                          alt="Animated boomerang GIF preview"
+                          className="max-h-[340px] max-w-full rounded-lg object-contain shadow-[0_18px_40px_rgba(0,0,0,.38)] sm:max-h-[380px]"
+                        />
+                        <span className="pointer-events-none absolute bottom-2 right-2 rounded-full bg-black/70 px-2.5 py-1 text-[10px] font-bold text-white opacity-0 transition group-hover:opacity-100">
+                          Click to enlarge
+                        </span>
+                      </button>
                     )
                   ) : stripPreviewUrl ? (
                     <button
@@ -975,11 +987,15 @@ export default function SoloBoothPage() {
         </div>
       </section>
 
-      {stripZoomOpen && stripPreviewUrl && (
+      {stripZoomOpen && (previewTab === "gif" ? gifPreviewUrl : stripPreviewUrl) && (
         <StripLightbox
-          src={stripPreviewUrl}
-          alt="Composed photo strip"
-          caption={`${designId} · ${activeFilter.label}`}
+          src={(previewTab === "gif" ? gifPreviewUrl : stripPreviewUrl) as string}
+          alt={previewTab === "gif" ? "Animated boomerang GIF" : "Composed photo strip"}
+          caption={
+            previewTab === "gif"
+              ? `boomerang · ${gifStyle} · ${activeFilter.label}`
+              : `${designId} · ${activeFilter.label}`
+          }
           onClose={() => setStripZoomOpen(false)}
         />
       )}

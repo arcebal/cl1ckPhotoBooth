@@ -1,6 +1,15 @@
 import { createClient } from "@supabase/supabase-js";
 import { unstable_cache } from "next/cache";
-import { ACTIVE_THEME, EVENT_THEMES, type EventTheme, type EventThemeId } from "@/lib/theme";
+import { cookies } from "next/headers";
+import {
+  ACTIVE_THEME,
+  EVENT_THEMES,
+  SINULOG_PREVIEW_COOKIE,
+  resolveThemeForTime,
+  type EventTheme,
+  type EventThemeId,
+  type SinulogPreviewMode,
+} from "@/lib/theme";
 
 const fetchActiveThemeId = unstable_cache(
   async (): Promise<EventThemeId> => {
@@ -31,5 +40,15 @@ const fetchActiveThemeId = unstable_cache(
 
 export async function getActiveTheme(): Promise<EventTheme> {
   const id = await fetchActiveThemeId();
-  return EVENT_THEMES[id] ?? ACTIVE_THEME;
+  let previewMode: SinulogPreviewMode = "auto";
+  if (id === "sinulog") {
+    try {
+      const store = await cookies();
+      const raw = store.get(SINULOG_PREVIEW_COOKIE)?.value;
+      if (raw === "day" || raw === "night") previewMode = raw;
+    } catch {
+      // Ignore outside request context.
+    }
+  }
+  return resolveThemeForTime(id, new Date(), previewMode);
 }

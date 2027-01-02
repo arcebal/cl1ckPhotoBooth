@@ -7,7 +7,12 @@ import { AuthBar } from "@/components/auth-bar";
 import { Cl1ckLogo } from "@/components/cl1ck-logo";
 import { StripLightbox } from "@/components/strip-lightbox";
 import { ThemeMotif } from "@/components/theme-motif";
-import { EVENT_THEMES, type EventThemeId } from "@/lib/theme";
+import {
+  EVENT_THEMES,
+  SINULOG_PREVIEW_COOKIE,
+  type EventThemeId,
+  type SinulogPreviewMode,
+} from "@/lib/theme";
 
 interface AdminSession {
   sessionId: string;
@@ -58,6 +63,22 @@ export function AdminArchive({ initialTheme = "christmas" }: { initialTheme?: Ev
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [activeTheme, setActiveTheme] = useState<EventThemeId>(initialTheme);
+  const [sinulogPreview, setSinulogPreview] = useState<SinulogPreviewMode>("auto");
+
+  useEffect(() => {
+    const match = document.cookie.match(new RegExp(`(?:^|; )${SINULOG_PREVIEW_COOKIE}=(day|night)`));
+    if (match?.[1] === "day" || match?.[1] === "night") setSinulogPreview(match[1]);
+  }, []);
+
+  function changeSinulogPreview(mode: SinulogPreviewMode) {
+    setSinulogPreview(mode);
+    if (mode === "auto") {
+      document.cookie = `${SINULOG_PREVIEW_COOKIE}=; path=/; max-age=0; SameSite=Lax`;
+    } else {
+      document.cookie = `${SINULOG_PREVIEW_COOKIE}=${mode}; path=/; max-age=86400; SameSite=Lax`;
+    }
+    router.refresh();
+  }
   const [savingTheme, setSavingTheme] = useState(false);
   const [status, setStatus] = useState<{ kind: "error" | "info"; text: string } | null>(null);
 
@@ -331,7 +352,7 @@ export function AdminArchive({ initialTheme = "christmas" }: { initialTheme?: Ev
               Active: {activeTheme}
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-7">
             {(Object.values(EVENT_THEMES)).map((theme) => {
               const selected = theme.id === activeTheme;
               return (
@@ -369,6 +390,35 @@ export function AdminArchive({ initialTheme = "christmas" }: { initialTheme?: Ev
               );
             })}
           </div>
+          {activeTheme === "sinulog" && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--t-card-border)] bg-[var(--t-bg)] px-3.5 py-2.5">
+              <div>
+                <p className="text-xs font-extrabold text-[var(--t-text)]">
+                  Sinulog Day/Night preview
+                </p>
+                <p className="text-[11px] text-[var(--t-muted)]">
+                  Your browser only — lets you test Style A (Day) &amp; Style C (Night) anytime.
+                </p>
+              </div>
+              <div className="inline-flex rounded-full border border-[var(--t-card-border)] bg-[var(--t-card)] p-0.5 text-xs font-bold">
+                {(["auto", "day", "night"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={sinulogPreview === m}
+                    onClick={() => changeSinulogPreview(m)}
+                    className={`rounded-full px-3 py-1 capitalize transition ${
+                      sinulogPreview === m
+                        ? "bg-[var(--t-primary)] text-white shadow-sm"
+                        : "text-[var(--t-muted)] hover:text-[var(--t-text)]"
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {loading ? (

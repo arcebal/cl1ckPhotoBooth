@@ -4,7 +4,8 @@ export type EventThemeId =
   | "birthday"
   | "graduation"
   | "newyear2027"
-  | "cny";
+  | "cny"
+  | "sinulog";
 
 export interface EventTheme {
   id: EventThemeId;
@@ -216,7 +217,101 @@ export const EVENT_THEMES: Record<EventThemeId, EventTheme> = {
     stripe:
       "repeating-linear-gradient(90deg,#a8181f 0 42px,#e5b94c 42px 58px,#fdf5e6 58px 70px)",
   },
+  sinulog: {
+    id: "sinulog",
+    name: "Sinulog 2027",
+    eyebrow: "Pit Senyor! · Cebu",
+    headlineStart: "Dance into a",
+    headlineAccent: "vibrant",
+    headlineEnd: "Sinulog.",
+    description:
+      "Fiesta red, banderitas gold, and Santo Niño celebration strips for crews near or far.",
+    statusPill: "Sinulog 2027 · Day",
+    sticker: "Viva! Pit Senyor!",
+    stripSubtitle: "Sinulog 2027 · Viva Pit Senyor!",
+    motif: "✦",
+    isDark: false,
+    bgCream: "#fff8ea",
+    card: "#fffdf7",
+    cardBorder: "#edd7aa",
+    text: "#5e1116",
+    muted: "#845040",
+    primaryGreen: "#d49b00",
+    darkGreen: "#6e0e1a",
+    darkSoft: "#4e0912",
+    accentRed: "#c8102e",
+    accentGold: "#f5b800",
+    tintBg: "#fcebbd",
+    tintText: "#624100",
+    flowBg: "#fbe9e5",
+    stripe:
+      "repeating-linear-gradient(90deg,#c8102e 0 28px,#f5b800 28px 50px,#0d9488 50px 72px,#fff8ea 72px 84px,#ea580c 84px 104px)",
+  },
 };
+
+export const SINULOG_NIGHT_THEME: EventTheme = {
+  id: "sinulog",
+  name: "Sinulog 2027",
+  eyebrow: "One beat, one dance",
+  headlineStart: "Light up the",
+  headlineAccent: "Sinulog",
+  headlineEnd: "night.",
+  description:
+    "Midnight plum, glowing gold sunburst, and fireworks for Cebu's night parade energy.",
+  statusPill: "Sinulog 2027 · Night",
+  sticker: "Pit Senyor!",
+  stripSubtitle: "Sinulog 2027 · Night Parade",
+  motif: "✺",
+  isDark: true,
+  bgCream: "#1e0b1a",
+  card: "#2c1227",
+  cardBorder: "#55284c",
+  text: "#fff5e1",
+  muted: "#d2b3c8",
+  primaryGreen: "#d49b00",
+  darkGreen: "#140611",
+  darkSoft: "#220c1e",
+  accentRed: "#e61e3a",
+  accentGold: "#ffd23f",
+  tintBg: "#3b1933",
+  tintText: "#ffd23f",
+  flowBg: "#271022",
+  stripe:
+    "repeating-linear-gradient(90deg,#e61e3a 0 36px,#ffd23f 36px 70px,#2ec4b6 70px 96px,#1e0b1a 96px 106px,#d946ef 106px 134px)",
+};
+
+/**
+ * Returns true during Sinulog night hours (5:00 PM–4:59 AM Asia/Manila, UTC+8).
+ */
+export function isSinulogNight(date: Date = new Date()): boolean {
+  const hourStr = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Manila",
+    hour: "numeric",
+    hour12: false,
+  }).format(date);
+  const hour = Number(hourStr) % 24;
+  return hour >= 17 || hour < 5;
+}
+
+export const SINULOG_PREVIEW_COOKIE = "cl1ck_sinulog_preview";
+export type SinulogPreviewMode = "auto" | "day" | "night";
+
+/**
+ * Resolves the active EventTheme variant for the current time.
+ * Only "sinulog" auto-switches between Style A (day) and Style C (night).
+ */
+export function resolveThemeForTime(
+  id: EventThemeId,
+  date: Date = new Date(),
+  previewMode?: SinulogPreviewMode
+): EventTheme {
+  if (id === "sinulog") {
+    if (previewMode === "day") return EVENT_THEMES.sinulog;
+    if (previewMode === "night") return SINULOG_NIGHT_THEME;
+    return isSinulogNight(date) ? SINULOG_NIGHT_THEME : EVENT_THEMES.sinulog;
+  }
+  return EVENT_THEMES[id] ?? EVENT_THEMES.christmas;
+}
 
 const configured = (process.env.NEXT_PUBLIC_EVENT_THEME ?? "christmas") as EventThemeId;
 export const ACTIVE_THEME: EventTheme = EVENT_THEMES[configured] ?? EVENT_THEMES.christmas;

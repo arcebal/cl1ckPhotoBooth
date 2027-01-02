@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { EVENT_THEMES, type EventThemeId } from "@/lib/theme";
+import { resolveThemeForTime, EVENT_THEMES, type EventThemeId } from "@/lib/theme";
 import { Snowflake } from "@/components/icons";
 
 interface ThemeMotifProps {
@@ -42,7 +42,7 @@ export function ThemeMotif({
       aria-hidden="true"
       className={`flex select-none items-center justify-center font-bold leading-none ${className}`}
     >
-      <span className={sizeClassName}>{EVENT_THEMES[themeId].motif}</span>
+      <span className={sizeClassName}>{resolveThemeForTime(themeId).motif}</span>
     </span>
   );
 }
