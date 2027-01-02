@@ -24,14 +24,14 @@ export default async function LandingPage() {
       <div className="theme-stripe pointer-events-none absolute inset-x-0 top-0 h-2" />
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute left-4 top-20 select-none text-[120px] font-bold leading-none opacity-10"
+        className="pointer-events-none absolute left-4 top-20 hidden select-none text-[120px] font-bold leading-none opacity-10 sm:block"
         style={{ color: theme.isDark ? theme.accentGold : theme.accentRed }}
       >
         {theme.motif}
       </span>
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-10 right-4 select-none text-[150px] font-bold leading-none opacity-10"
+        className="pointer-events-none absolute bottom-10 right-4 hidden select-none text-[150px] font-bold leading-none opacity-10 sm:block"
         style={{ color: theme.isDark ? theme.accentGold : theme.primaryGreen }}
       >
         {theme.motif}
@@ -58,10 +58,10 @@ export default async function LandingPage() {
       </header>
 
       <section className="relative z-10 mx-auto flex w-full max-w-[1280px] flex-1 items-center px-5 pb-10 pt-3 sm:px-9">
-        <div className="grid w-full gap-4 lg:grid-cols-12 lg:grid-rows-[auto_auto_auto]">
+        <div className="grid w-full grid-cols-1 gap-4 lg:grid-cols-12 lg:grid-rows-[auto_auto_auto]">
           {/* Large Left Hero Welcome Tile */}
           <div
-            className="flex flex-col justify-center rounded-[30px] border p-7 shadow-[0_20px_50px_rgba(0,0,0,.08)] sm:p-10 lg:col-span-6 lg:row-span-3"
+            className="flex min-w-0 flex-col justify-center rounded-[30px] border p-6 shadow-[0_20px_50px_rgba(0,0,0,.08)] sm:p-10 lg:col-span-6 lg:row-span-3"
             style={{ backgroundColor: theme.card, borderColor: theme.cardBorder }}
           >
             <p
@@ -71,7 +71,7 @@ export default async function LandingPage() {
               <span className="h-px w-7" style={{ backgroundColor: theme.accentRed }} />
               {theme.eyebrow}
             </p>
-            <h1 className="font-display text-[clamp(2.5rem,5vw,4.35rem)] font-semibold leading-[0.95] tracking-[-0.045em]">
+            <h1 className="font-display text-[clamp(2.15rem,5vw,4.35rem)] font-semibold leading-[0.95] tracking-[-0.045em]">
               {theme.headlineStart}{" "}
               <span className="relative inline-block italic" style={{ color: theme.accentRed }}>
                 {theme.headlineAccent}
@@ -100,7 +100,7 @@ export default async function LandingPage() {
 
           {/* Top-right Wide Tile: Live Duo Preview */}
           <div
-            className="relative overflow-hidden rounded-[26px] p-6 text-white shadow-[0_20px_50px_rgba(0,0,0,.22)] lg:col-span-6"
+            className="relative min-w-0 overflow-hidden rounded-[26px] p-6 text-white shadow-[0_20px_50px_rgba(0,0,0,.22)] lg:col-span-6"
             style={{ backgroundColor: theme.darkGreen }}
           >
             <span
@@ -148,7 +148,7 @@ export default async function LandingPage() {
 
           {/* Middle-right Tile 1: Strip Design Swatches */}
           <div
-            className="rounded-[26px] border p-5 shadow-sm lg:col-span-3"
+            className="min-w-0 rounded-[26px] border p-5 shadow-sm lg:col-span-3"
             style={{ backgroundColor: theme.card, borderColor: theme.cardBorder }}
           >
             <p
@@ -182,7 +182,7 @@ export default async function LandingPage() {
 
           {/* Middle-right Tile 2: Features Tint Tile */}
           <div
-            className="flex flex-col justify-between rounded-[26px] border p-5 shadow-sm lg:col-span-3"
+            className="flex min-w-0 flex-col justify-between rounded-[26px] border p-5 shadow-sm lg:col-span-3"
             style={{
               backgroundColor: theme.tintBg,
               borderColor: theme.cardBorder,
@@ -213,7 +213,7 @@ export default async function LandingPage() {
 
           {/* Bottom-right Wide Tile: 3-step Flow */}
           <div
-            className="flex flex-col justify-between gap-3 rounded-[26px] border px-6 py-5 shadow-sm sm:flex-row sm:items-center lg:col-span-6"
+            className="flex min-w-0 flex-col justify-between gap-3 rounded-[26px] border px-6 py-5 shadow-sm sm:flex-row sm:items-center lg:col-span-6"
             style={{ backgroundColor: theme.flowBg, borderColor: theme.cardBorder }}
           >
             <div className="flex items-center gap-2.5">

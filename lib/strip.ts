@@ -118,7 +118,15 @@ function triggerDownload(filename: string, href: string) {
   const a = document.createElement("a");
   a.href = href;
   a.download = filename;
+  a.style.display = "none";
+  document.body.appendChild(a);
   a.click();
+  a.remove();
+}
+
+function revokeLater(url: string) {
+  // Delay revocation so mobile browsers finish reading the blob before it disappears.
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 function stripFilename(ext: "jpg" | "pdf" | "gif"): string {
@@ -298,7 +306,7 @@ export async function saveStripJpeg(
         }
         const url = URL.createObjectURL(blob);
         triggerDownload(stripFilename("jpg"), url);
-        URL.revokeObjectURL(url);
+        revokeLater(url);
         resolve();
       },
       "image/jpeg",
@@ -584,7 +592,7 @@ export async function saveStripGif(
     style,
   });
   triggerDownload(stripFilename("gif"), url);
-  URL.revokeObjectURL(url);
+  revokeLater(url);
 }
 
 export async function printStrip(
