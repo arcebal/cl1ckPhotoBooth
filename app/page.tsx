@@ -228,7 +228,14 @@ export default async function LandingPage() {
               <p className="flex items-center gap-2">
                 <span
                   className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: theme.primaryGreen }}
+                  style={{
+                    backgroundColor:
+                      theme.id === "sinulog"
+                        ? theme.isDark
+                          ? "#2ec4b6"
+                          : "#0d9488"
+                        : theme.primaryGreen,
+                  }}
                 />
                 5 live photo filters
               </p>

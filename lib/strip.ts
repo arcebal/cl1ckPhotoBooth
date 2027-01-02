@@ -72,7 +72,7 @@ export const STRIP_DESIGNS: StripDesign[] = [
   },
   {
     id: "evergreen",
-    label: "Evergreen",
+    label: "Night",
     layout: "horizontal",
     width: 1600,
     height: 600,
@@ -284,83 +284,6 @@ function drawSinulogCornerBanderitas(
   drawStrand(W + 8 * scale, 18 * scale, W - 115 * scale, 42 * scale, W - 228 * scale, -4 * scale);
 }
 
-function drawSinulogRibbonBanner(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  bw: number,
-  bh: number,
-  scale: number,
-  isNight: boolean,
-  logoImg: HTMLImageElement | null
-) {
-  ctx.save();
-  ctx.translate(cx, cy);
-
-  // Drop shadow behind ribbon
-  ctx.save();
-  ctx.shadowColor = isNight ? "rgba(255,210,63,0.28)" : "rgba(94,17,22,0.18)";
-  ctx.shadowBlur = 16 * scale;
-  ctx.shadowOffsetY = 5 * scale;
-
-  // Red swallowtail ribbon tails (left & right)
-  ctx.fillStyle = isNight ? "#d61a3c" : "#b91c1c";
-  ctx.strokeStyle = isNight ? "#ffd23f" : "#7a101d";
-  ctx.lineWidth = Math.max(1, 2.5 * scale);
-  const tailW = 66 * scale;
-  const hw = bw / 2;
-  const hh = bh / 2;
-  // Left tail
-  ctx.beginPath();
-  ctx.moveTo(-hw + 22 * scale, -hh + 12 * scale);
-  ctx.lineTo(-hw - tailW, -hh + 28 * scale);
-  ctx.lineTo(-hw - tailW + 26 * scale, 10 * scale);
-  ctx.lineTo(-hw - tailW, hh + 30 * scale);
-  ctx.lineTo(-hw + 26 * scale, hh + 8 * scale);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  // Right tail
-  ctx.beginPath();
-  ctx.moveTo(hw - 22 * scale, -hh + 12 * scale);
-  ctx.lineTo(hw + tailW, -hh + 28 * scale);
-  ctx.lineTo(hw + tailW - 26 * scale, 10 * scale);
-  ctx.lineTo(hw + tailW, hh + 30 * scale);
-  ctx.lineTo(hw - 26 * scale, hh + 8 * scale);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Golden arched main ribbon body
-  ctx.fillStyle = isNight ? "#2c1227" : "#f5b800";
-  ctx.strokeStyle = isNight ? "#ffd23f" : "#d49200";
-  ctx.lineWidth = Math.max(1.2, 3 * scale);
-  ctx.beginPath();
-  ctx.moveTo(-hw, -hh + 10 * scale);
-  ctx.quadraticCurveTo(0, -hh - 26 * scale, hw, -hh + 10 * scale);
-  ctx.lineTo(hw - 8 * scale, hh + 8 * scale);
-  ctx.quadraticCurveTo(0, hh - 20 * scale, -hw + 8 * scale, hh + 8 * scale);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-
-  // Uploaded transparent Sinulog 2027 logo on top of the ribbon
-  if (logoImg) {
-    const logoW = bw * 0.94;
-    const logoH = logoW * ((logoImg.naturalHeight || 170) / (logoImg.naturalWidth || 876));
-    ctx.save();
-    if (isNight) {
-      ctx.shadowColor = "rgba(255,210,63,0.5)";
-      ctx.shadowBlur = 12 * scale;
-    }
-    ctx.drawImage(logoImg, -logoW / 2, -logoH / 2 - 4 * scale, logoW, logoH);
-    ctx.restore();
-  }
-
-  ctx.restore();
-}
-
 function drawSinulogVivaBadge(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -562,7 +485,12 @@ function loadSinulogAssets(): Promise<SinulogAssets> {
       loadImage("/sinulog-2027.png").catch(() => null),
       loadImage("/sinulog-sticker-nino.png").catch(() => null),
       loadImage("/sinulog-sticker-drum.png").catch(() => null),
-    ]).then(([logo, nino, drum]) => ({ logo, nino, drum }));
+    ]).then(([logo, nino, drum]) => {
+      const assets = { logo, nino, drum };
+      // Allow retry on next export if any asset failed on a flaky mobile network.
+      if (!logo || !nino || !drum) sinulogAssetsPromise = null;
+      return assets;
+    });
   }
   return sinulogAssetsPromise;
 }
@@ -887,7 +815,7 @@ export async function composeStrip(
     }
 
     if (design.layout === "horizontal") {
-      ctx.fillStyle = "#8a8f84";
+      ctx.fillStyle = design.subtitleColor;
       ctx.font = "600 18px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(String(i + 1).padStart(2, "0"), x + w / 2, y + h + 62);
@@ -1186,7 +1114,7 @@ export async function renderBoomerangGif(options: {
       }
 
       if (style === "strip" && design.layout === "horizontal") {
-        ctx.fillStyle = "#8a8f84";
+        ctx.fillStyle = design.subtitleColor;
         ctx.font = `600 ${Math.round(18 * scale)}px system-ui, sans-serif`;
         ctx.textAlign = "center";
         ctx.fillText(String(i + 1).padStart(2, "0"), x + w / 2, y + h + 62 * scale);
@@ -1274,9 +1202,10 @@ export async function printStrip(
       preRenderedDataUrl ??
       (await composeStrip(photos, filterCss, designId)).toDataURL("image/jpeg", 0.92);
     w.document.open();
+    const printBg = getCurrentClientTheme().bgCream;
     w.document.write(
       `<!doctype html><html><head><title>cl1ck strip</title><style>
-        body{margin:0;background:#f6f0e5;display:flex;justify-content:center;align-items:flex-start}
+        body{margin:0;background:${printBg};display:flex;justify-content:center;align-items:flex-start}
         img{max-width:100vw;max-height:100vh;height:auto;display:block}
       </style></head><body><img id="strip" alt="cl1ck photo strip" /></body></html>`
     );

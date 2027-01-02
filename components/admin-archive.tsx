@@ -72,10 +72,11 @@ export function AdminArchive({ initialTheme = "christmas" }: { initialTheme?: Ev
 
   function changeSinulogPreview(mode: SinulogPreviewMode) {
     setSinulogPreview(mode);
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
     if (mode === "auto") {
-      document.cookie = `${SINULOG_PREVIEW_COOKIE}=; path=/; max-age=0; SameSite=Lax`;
+      document.cookie = `${SINULOG_PREVIEW_COOKIE}=; path=/; max-age=0; SameSite=Lax${secure}`;
     } else {
-      document.cookie = `${SINULOG_PREVIEW_COOKIE}=${mode}; path=/; max-age=86400; SameSite=Lax`;
+      document.cookie = `${SINULOG_PREVIEW_COOKIE}=${mode}; path=/; max-age=86400; SameSite=Lax${secure}`;
     }
     router.refresh();
   }
@@ -364,8 +365,8 @@ export function AdminArchive({ initialTheme = "christmas" }: { initialTheme?: Ev
                   onClick={() => void changeTheme(theme.id)}
                   className={`flex flex-col items-start rounded-xl border-2 p-3 text-left transition disabled:opacity-50 ${
                     selected
-                      ? "border-[var(--t-secondary)] bg-[#f4faf6] shadow-sm"
-                      : "border-[var(--t-card-border)] bg-white hover:border-[#aab5a8]"
+                      ? "border-[var(--t-secondary)] bg-[var(--t-tint-bg)] shadow-sm"
+                      : "border-[var(--t-card-border)] bg-[var(--t-bg)] hover:border-[var(--t-muted)]"
                   }`}
                 >
                   <div className="flex items-center gap-1.5">
@@ -382,10 +383,10 @@ export function AdminArchive({ initialTheme = "christmas" }: { initialTheme?: Ev
                       style={{ backgroundColor: theme.accentGold }}
                     />
                   </div>
-                  <span className="mt-2 text-xs font-extrabold text-[var(--t-dark)]">
+                  <span className="mt-2 text-xs font-extrabold text-[var(--t-text)]">
                     {theme.name}
                   </span>
-                  <span className="text-[10px] text-[#69756c]">{theme.statusPill}</span>
+                  <span className="text-[10px] text-[var(--t-muted)]">{theme.statusPill}</span>
                 </button>
               );
             })}

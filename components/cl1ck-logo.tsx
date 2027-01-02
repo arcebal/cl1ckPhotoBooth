@@ -9,7 +9,7 @@ interface Cl1ckLogoProps {
  * Inherits active theme colors automatically via CSS variables.
  */
 export function Cl1ckLogo({ className = "h-10", onLight = false }: Cl1ckLogoProps) {
-  const wordColor = onLight ? "#173f31" : "var(--t-text)";
+  const wordColor = onLight ? "var(--t-dark)" : "var(--t-text)";
   const badgeColor = onLight ? "var(--t-dark)" : "var(--t-secondary)";
   const ringColor = "#f8f3e9";
   const accentColor = "var(--t-gold)";
